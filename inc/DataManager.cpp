@@ -404,7 +404,7 @@ void DataManager::timedAddObjectListToIndex(const std::string& typeName, std::un
 
 		int currentItemNum = 0;
 		fileNum++;
-		do { 
+		do {
 			IfcGeom::BRepElement* boundaryRepElem = it.get_native();
 			geometryCache_.addItem(boundaryRepElem, objectTranslation_, gridRotation);
 

@@ -3923,13 +3923,11 @@ bool helperFunctions::isExternal(const IfcSchema::IfcProduct* ifcProduct)
 			if (currentProperty->Name().find("IsExternal") == std::string::npos) { continue; }
 
 			IfcSchema::IfcPropertySingleValue* propertyItem = (*propertyIt)->as<IfcSchema::IfcPropertySingleValue>();
-
 			if (propertyItem == nullptr) { continue; }
 
 			IfcSchema::IfcValue* ifcValue = ifcValue = propertyItem->NominalValue();
 			if (ifcValue == nullptr) { continue; }
 
-			//std::string propertyIdName = ifcValue->data().type()->name();
 			std::string propertyIdName = ifcValue->declaration().name();
 			if (propertyIdName != "IfcBoolean") { continue; }
 			return ifcValue->as<IfcSchema::IfcBoolean>()->operator bool();

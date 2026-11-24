@@ -301,9 +301,9 @@ class GuiSettings:
             json_dictionary["IFC"]["Div objects"] = div_settings.div_objects.get().split()
 
         if div_settings.simple_geo.get():
-            json_dictionary["IFC"]["Ignore voids"] = 2
+            json_dictionary["IFC"]["Ignore voids"] = True
         else:
-            json_dictionary["IFC"]["Ignore voids"] = 0
+            json_dictionary["IFC"]["Ignore voids"] = False
 
         json_dictionary["IFC"]["Fetch footprint elevation"] = footprint_settings.find_footprint_elev.get()
         json_dictionary["IFC"]["Ignore IsExternal"] = other_settings.ignoreIsExternal.get()

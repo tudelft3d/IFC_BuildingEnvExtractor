@@ -82,7 +82,7 @@ private:
 
 	std::vector<fileContainer> datacollection_;
 
-	static const int treeDepth = 5;
+	static const int treeDepth = 15;
 
 	/// stores the actual geometry instance
 	//std::unordered_map< GeometryFingerprint, GeometryInstance, GeometryFingerprintHash > geometryInstanceCache_;

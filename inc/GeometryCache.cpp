@@ -23,7 +23,7 @@ void GeometryCacheItem::init()
 	std::string productType = productPtr_->declaration().name();
 	if (productType == "IfcDoor" || productType == "IfcWindow")
 	{
-		instancedGeometryPtr_->init(productPtr_->GlobalId(), true);
+		instancedGeometryPtr_->init(productPtr_->GlobalId(), (true && SettingsCollection::getInstance().simplefyGeo()));
 	}
 	instancedGeometryPtr_->init(productPtr_->GlobalId(), false);
 
@@ -69,11 +69,17 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 	SettingsCollection& settings = SettingsCollection::getInstance();
 
 	// forcing solid
+	bool processed = false;
 	if (forceSimple)
 	{
-		geometryShape_ = helperFunctions::boxSimplefyShape(geometryShape_);
+		std::vector<std::string> ignoreSimplificationList =	settings.getIgnoreSimplificationList();
+		if (std::find(ignoreSimplificationList.begin(), ignoreSimplificationList.end(), guid) != ignoreSimplificationList.end())
+		{
+			geometryShape_ = helperFunctions::boxSimplefyShape(geometryShape_);
+			processed = true;;
+		}		
 	}
-	else if (false && geometryShape_.ShapeType() != TopAbs_SOLID)
+	else if (!processed && geometryShape_.ShapeType() != TopAbs_SOLID)
 	{
 		if (!helperFunctions::containsSolid(geometryShape_))
 		{
@@ -88,11 +94,10 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 		helperFunctions::triangulateShape(currentFace);
 	}
 
-	if (helperFunctions::getFaceCount(geometryShape_) > 500)
+	if (helperFunctions::getFaceCount(geometryShape_) > 500) //TODO: cull dense
 	{
 		ErrorCollection::getInstance().addError(ErrorID::warningDenseMesh, guid);
 		settings.setDenseMesh(true);
-
 		if (settings.ignoreComplex()) { return; }
 	}
 
@@ -128,10 +133,15 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 	return;
 }
 
-void GeometryCache::addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objectTranslation, const double& gridRotation)
+bool GeometryCache::addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objectTranslation, const double& gridRotation)
 {
-	if (!brepElem) { return; }
+	if (!brepElem) { return false; }
 	const IfcSchema::IfcProduct* product = brepElem->product()->as<IfcSchema::IfcProduct>();
+
+	if (!SettingsCollection::getInstance().ignoreIsExternal()) //this might create voxel interior issues?
+	{
+		if (!helperFunctions::isExternal(product)) { return; }
+	}
 
 	auto* compound = brepElem->geometry().as_compound();
 	auto* occtShape = dynamic_cast<ifcopenshell::geometry::OpenCascadeShape*>(compound);

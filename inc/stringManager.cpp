@@ -311,6 +311,11 @@ std::string errorWarningStringEnum::getString(ErrorID id, bool withImportance)
 		coms = "No div objects are selected";
 		importance = CommunicationStringImportanceID::error;
 		break;
+	}	
+	case ErrorID::warningInvalidIfcClass: {
+		coms = "Custom Div IfcClass type is not recognized";
+		importance = CommunicationStringImportanceID::warning;
+		break;
 	}
 	case ErrorID::errorNoPoints: {
 		coms = "No points could be extracted from the IFC file";

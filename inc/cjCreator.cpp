@@ -2083,11 +2083,23 @@ std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<Surfa
 	std::reverse(projectedFaceList.begin(), projectedFaceList.end());
 
 	std::vector<HalfEdge> edgeCluster = helperFunctions::planarFaces2EdgeCluster(projectedFaceList);
+
+	//std::cout << "in" << std::endl;
+	//for (const HalfEdge& e : edgeCluster)
+	//{
+	//	DebugUtils::printPoint(e.getP1());
+	//	DebugUtils::printPoint(e.getP2());
+	//}
+	//std::cout << "out" << std::endl;
+
+
 	std::vector<HalfEdge> outerEdges = helperFunctions::getTransitionalEdges(edgeCluster, projectedFaceList);
+
+
 	std::vector<HalfEdgeLoop> outerLoopList = helperFunctions::planarEdgeCluster2Loops(outerEdges);
 	std::vector<TopoDS_Face> clippedFaceList = helperFunctions::outerLoops2Faces(outerLoopList);
-	clippedFaceList = helperFunctions::cullSmallVoids(clippedFaceList, SettingsCollection::getInstance().minimalInnerWire());
 
+	clippedFaceList = helperFunctions::cullSmallVoids(clippedFaceList, SettingsCollection::getInstance().minimalInnerWire());
 	helperFunctions::printTime(startTime, std::chrono::steady_clock::now());
 	return clippedFaceList;
 }
@@ -6255,7 +6267,9 @@ void CJGeoCreator::productToGeoObject(DataManager* h, CJT::Kernel* kernel, const
 			CJT::GeoObject geoObject = kernel->convertToJSON(cleanShape, lodNum);
 			geoObject.setSurfaceTypeValues(TypeValueList);
 			geoObject.appendSurfaceData(attributeMap);
+			listMutex.lock();
 			geoObjectListOut.emplace_back(geoObject);
+			listMutex.unlock();
 		}
 
 		FileWriter::storageObject storageItem;
@@ -6282,12 +6296,26 @@ void CJGeoCreator::brepIFcElemToGeoObject(DataManager* h, CJT::Kernel* cjtKernel
 	std::vector<IfcGeom::filter_t> filterFuncs;
 	filterFuncs.emplace_back(IfcGeom::entity_filter(true, false, { "IfcElement" }));
 
-	int threadCount = settingsCollection.threadcount();
-	
+	int threadCount = settingsCollection.threadcount() / 6;
+
+	std::vector<std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>> shapePool;
+	int maxPoolSize = 100;
+	shapePool.reserve(maxPoolSize);
+	bool terminateProcess = false;
+	std::mutex poolMutex;
+	std::mutex listMutex;
 	std::set<std::string> uniqueKeySet;
+	std::string lod = "4.2";
+
+	std::vector<std::thread> threadList;
+	for (int i = 0; i < threadCount * 4; i++)
+	{
+		threadList.emplace_back([&]() {brepIFcElemToGeoObject2(h, cjtKernel, poolMutex, shapePool, lod, listMutex, uniqueKeySet, geoObjectList, collectionShape, terminateProcess); });
+	}	
+
 	for (size_t i = 0; i < h->getSourceFileCount(); i++)
 	{
-		int itThread = threadCount;
+		int itThread = threadCount * 2;
 		if (itThread < 2) { itThread = 2; } // ifcopenshell doesnt work on 1 thread
 
 		ifcopenshell::geometry::Settings settings = settingsCollection.iteratorSettings(false, true);
@@ -6305,77 +6333,169 @@ void CJGeoCreator::brepIFcElemToGeoObject(DataManager* h, CJT::Kernel* cjtKernel
 
 		std::vector<std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>> shapeList;
 		int currentItemNum = 0;
+		std::cout << "                                                                                                         \r";
 		do {
 			IfcGeom::BRepElement* boundaryRepElem = it.get_native();
-			if (!boundaryRepElem) { continue; }
 
-			auto* compound = boundaryRepElem->geometry().as_compound();
-			auto* occtShape = dynamic_cast<ifcopenshell::geometry::OpenCascadeShape*>(compound);
-
-			if (!occtShape) { throw std::runtime_error("Expected OpenCascadeShape"); }
-			TopoDS_Shape shape = occtShape->shape();
-			auto product = boundaryRepElem->product()->as<IfcSchema::IfcProduct>();
-			shapeList.emplace_back(std::make_pair(product, shape));
 			if (currentItemNum % 100 == 0)
 			{
 				std::cout << "\t" << "File " + std::to_string((int)i + 1) << " - Parsing IFC Objects - " << currentItemNum << "\r";
+			}
+
+			if (!boundaryRepElem)
+			{
+				currentItemNum++;
+				continue;
+			}
+
+			auto* compound = boundaryRepElem->geometry().as_compound();
+			auto* occtShape = dynamic_cast<ifcopenshell::geometry::OpenCascadeShape*>(compound);
+			if (!occtShape) { throw std::runtime_error("Expected OpenCascadeShape"); }
+			TopoDS_Shape shape = occtShape->shape();
+			auto product = boundaryRepElem->product()->as<IfcSchema::IfcProduct>();
+
+			
+			while (true)
+			{
+				poolMutex.lock();
+				if (shapePool.size() < maxPoolSize)
+				{
+					shapePool.emplace_back(std::make_pair(product, shape));
+					poolMutex.unlock();
+					break;
+				}
+				poolMutex.unlock();
+				std::this_thread::sleep_for(std::chrono::milliseconds(500));
 			}
 			currentItemNum++;
 		} while (it.next());
 
 		std::cout << "\t" << "File " + std::to_string((int)i + 1) << " - Parsing IFC Objects - " << currentItemNum << "\r";
+	}
+	terminateProcess = true;
+	std::cout << "\n";
 
-		int coreUse = threadCount;
-		double maxSplit = 300;
-		int maxBinNr = static_cast<int>(std::ceil(shapeList.size() / maxSplit));
-		
-		std::vector<std::thread> counterThreadList;
-		std::string communicationString = "File " + std::to_string((int)i + 1) + std::string(" - processing IFC objects");
-		
-		int counter = 0;
-		int activeThreads = 0;
-		int currentBin = 0;
-		std::mutex countMutex;
-		std::mutex listMutex;
-		counterThreadList.emplace_back([&] {helperFunctions::updateCounter(communicationString, shapeList.size(), counter, countMutex); });
-
-		for (size_t i = 0; i < maxBinNr; i++)
-		{
-			currentBin++;
-
-			auto startIdxBin = shapeList.begin() + i * maxSplit;
-			auto endIdxBin = (i == maxBinNr - 1) ? shapeList.end() : startIdxBin + maxSplit;
-			std::vector<std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>> binList(startIdxBin, endIdxBin);
-
-			if (binList.size() < coreUse) { coreUse = binList.size(); }
-			int splitListSize = static_cast<int>(std::floor(binList.size() / coreUse));
-
-			std::vector<std::thread> threadList;
-
-			for (size_t j = 0; j < coreUse; j++)
-			{
-				auto startIdx = binList.begin() + j * splitListSize;
-				auto endIdx = (j == coreUse - 1) ? binList.end() : startIdx + splitListSize;
-
-				threadList.emplace_back([&, startIdx, endIdx]() { brepIFcElemToGeoObject(h, cjtKernel, binList, startIdx, endIdx, countMutex, counter, listMutex, "4.2", uniqueKeySet, geoObjectList, collectionShape); });
-				activeThreads++;
-			}
-
-			for (auto& thread : threadList) {
-				if (thread.joinable()) {
-					thread.join();
-					activeThreads--;
-				}
-			}
-		}
-		for (auto& thread : counterThreadList) {
-			if (thread.joinable()) {
-				thread.join();
-			}
+	for (auto& thread : threadList) {
+		if (thread.joinable()) {
+			thread.join();
 		}
 	}
+
 	return;
 }
+
+void CJGeoCreator::brepIFcElemToGeoObject2(DataManager* h,
+	CJT::Kernel* cjtKernel,
+	std::mutex& poolMutex,
+	std::vector<std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>>& shapePool,
+	const std::string& LoDnr,
+	std::mutex& listMutex,
+	std::set<std::string>& uniqueKeySet,
+	std::vector< CJT::GeoObject>& geoObjectListOut,
+	std::vector<std::pair<TopoDS_Shape, FileWriter::storageObject>>& collectionShapeOut,
+	bool& terminate
+)
+{
+	while (true)
+	{
+		gp_Trsf objectTranslation = h->getObjectTranslation();
+		gp_Trsf localTrans;
+		localTrans.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Vec(0, 0, 1)), -SettingsCollection::getInstance().gridRotation());
+
+		// check if item available
+		const IfcSchema::IfcProduct* currentProduct = nullptr;
+		TopoDS_Shape currentShape;
+		while (true)
+		{
+			poolMutex.lock();
+			if (!shapePool.empty())
+			{
+				const std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>& firstItem = shapePool.front();
+				currentProduct = firstItem.first;
+				currentShape = firstItem.second;
+				shapePool.erase(shapePool.begin());
+				poolMutex.unlock();
+				break;
+			}
+			poolMutex.unlock();
+			if (terminate) { return; }
+			std::this_thread::sleep_for(std::chrono::milliseconds(500));
+		}
+
+		std::string productType = currentProduct->declaration().name();
+		std::string productGuid = currentProduct->GlobalId();
+
+		if (productType == "IfcOpeningElement") { continue; }
+
+		currentShape.Move(objectTranslation);
+
+		gp_Trsf trs;
+		trs.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Dir(0, 0, 1)), SettingsCollection::getInstance().gridRotation());
+		currentShape.Move(trs);
+		currentShape = helperFunctions::addSolidSemantic(currentShape);
+
+		listMutex.lock();
+		if (uniqueKeySet.find(productGuid) != uniqueKeySet.end())
+		{
+			listMutex.unlock();
+			continue;
+		}
+		uniqueKeySet.emplace(productGuid);
+		listMutex.unlock();
+
+		TopoDS_Shape cleanShape = helperFunctions::TesselateShape(currentShape);
+		if (cleanShape.IsNull()) {
+			cleanShape = currentShape;
+		}
+
+		cleanShape.Move(localTrans);
+
+		nlohmann::json attributeMap;
+		attributeMap[CJObjectEnum::getString(CJObjectID::CJType)] = "+" + currentProduct->declaration().name();
+		nlohmann::json attributeList = helperFunctions::getAttributes(currentProduct);
+		for (auto jsonObIt = attributeList.begin(); jsonObIt != attributeList.end(); ++jsonObIt) {
+			attributeMap[sourceIdentifierEnum::getString(sourceIdentifierID::ifc) + jsonObIt.key()] = jsonObIt.value();
+		}
+
+		int faceCount = 0;
+		for (TopExp_Explorer explorer(cleanShape, TopAbs_FACE); explorer.More(); explorer.Next()) { faceCount++; }
+		std::vector<int>TypeValueList(faceCount, 0);
+
+		try
+		{
+			if (cjtKernel != nullptr)
+			{
+				CJT::GeoObject geoObject = cjtKernel->convertToJSON(cleanShape, LoDnr);
+				geoObject.setSurfaceTypeValues(TypeValueList);
+				geoObject.appendSurfaceData(attributeMap);
+
+				std::lock_guard<std::mutex> listGuard(listMutex);
+				geoObjectListOut.emplace_back(geoObject);
+			}
+
+
+			FileWriter::storageObject storageItem;
+			storageItem.guid = productGuid;
+			storageItem.objectType = productType;
+
+			const IfcSchema::IfcBuildingStorey* currentStorey = helperFunctions::getBuildingStorey(currentProduct);
+			if (currentStorey != nullptr && currentStorey->Name() != boost::none)
+			{
+				storageItem.storeyName = *currentStorey->Name();
+			}
+
+			std::pair<TopoDS_Shape, FileWriter::storageObject> collectionPair = std::make_pair(cleanShape, storageItem);
+
+			std::lock_guard<std::mutex> listGuard(listMutex);
+			collectionShapeOut.emplace_back(collectionPair);
+		}
+		catch (const std::exception&)
+		{
+			//TODO: add error
+		}
+	}
+}
+
 
 void CJGeoCreator::brepIFcElemToGeoObject(DataManager* h, 
 	CJT::Kernel* cjtKernel,

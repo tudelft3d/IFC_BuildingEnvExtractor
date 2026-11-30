@@ -69,6 +69,8 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::errorJsonInvalidLod, ErrorObject("J0011", errorWarningStringEnum::getString(ErrorID::errorJsonInvalidLod, false))},
 		{ErrorID::errorJsonNoDivObjects, ErrorObject("J0011", errorWarningStringEnum::getString(ErrorID::errorJsonNoDivObjects, false))},
 
+		{ErrorID::warningInvalidIfcClass, ErrorObject("J0012", errorWarningStringEnum::getString(ErrorID::warningInvalidIfcClass, false))},
+
 		{ErrorID::errorNoPoints, ErrorObject("P0001", errorWarningStringEnum::getString(ErrorID::errorNoPoints, false))},
 		{ErrorID::errorFootprintFailed, ErrorObject("P0002", errorWarningStringEnum::getString(ErrorID::errorFootprintFailed, false))},
 		{ErrorID::errorStoreyFailed, ErrorObject("P0003", errorWarningStringEnum::getString(ErrorID::errorStoreyFailed, false))},

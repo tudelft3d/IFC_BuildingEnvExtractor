@@ -411,6 +411,20 @@ private:
 		std::vector<std::pair<TopoDS_Shape, FileWriter::storageObject>>& collectionShapeOut,
 		const int num);
 
+	void brepIFcElemToGeoObject2(
+		DataManager* h,
+		CJT::Kernel* cjtKernel,
+		std::mutex& poolMutex,
+		std::vector<std::pair<const IfcSchema::IfcProduct*, TopoDS_Shape>>& shapePool,
+		const std::string& LoDnr,
+		std::mutex& listMutex,
+		std::set<std::string>& uniqueKeySet,
+		std::vector< CJT::GeoObject>& geoObjectListOut,
+		std::vector<std::pair<TopoDS_Shape, FileWriter::storageObject>>& collectionShapeOut,
+		bool& terminate
+	);
+
+
 	void brepIFcElemToGeoObject(DataManager* h, CJT::Kernel* cjtKernel, std::vector< CJT::GeoObject>& geoObjectList, std::vector<std::pair<TopoDS_Shape, FileWriter::storageObject>>& collectionShape);
 
 	void brepIFcElemToGeoObject(

@@ -389,8 +389,10 @@ void DataManager::timedAddObjectListToIndex(const std::string& typeName, std::un
 	std::vector<IfcGeom::filter_t> filterFuncs;
 	filterFuncs.emplace_back(IfcGeom::entity_filter(true, false, { typeName }));
 	int fileNum = 0;
+
 	for (fileContainer& collectionItem : datacollection_)
 	{
+		std::cout << "                                                                                                     \r" ;
 		auto kernel = std::make_unique<IfcGeom::OpenCascadeKernel>(settings.iteratorSettings(isSimple));
 
 		IfcGeom::Iterator it(

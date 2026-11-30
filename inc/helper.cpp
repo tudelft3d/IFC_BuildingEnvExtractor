@@ -598,58 +598,11 @@ TopoDS_Shape helperFunctions::boxSimplefyShape(const TopoDS_Shape& shape)
 	double precision = SettingsCollection::getInstance().linearTolerance();
 	// get the vectors of the shape
 	std::vector<gp_Pnt> pointList = getPoints(shape);
-	gp_Vec hVector = getShapedir(pointList, true);
-	gp_Vec vVector = getShapedir(pointList, false);
-
-	if (hVector.Magnitude()  < precision) { hVector = gp_Vec(1, 0, 0); }
-	if (vVector.Magnitude()  < precision) { vVector = gp_Vec(0, 0, 1); }
-
-	// compute rotation around z axis
-	gp_Pnt p1 = gp_Pnt(0, 0, 0);
-	gp_Pnt p2 = p1.Translated(hVector);
-
-	double angleFlat = 0;
-	// apply rotation around z axis if required
-	if (abs(p1.Y() - p2.Y()) > angularTolerance)
-	{
-		double os = abs(p1.Y() - p2.Y()) / p1.Distance(p2);
-		angleFlat = asin(os);
-
-		gp_Pnt tempP = helperFunctions::rotatePointPoint(p2, p1, angleFlat);
-
-		// mirror the rotation if incorrect
-		if (Abs(p1.X() - tempP.X()) > angularTolerance &&
-			Abs(p1.Y() - tempP.Y()) > angularTolerance)
-		{
-			angleFlat = -angleFlat;
-		}
-	}
-
-	// rotate the box around the x axis to correctly place the roation axis for the x rotation
-	gp_Pnt p3 = gp_Pnt(0, 0, 0);
-	gp_Pnt p4 = helperFunctions::rotatePointPoint(p3.Translated(vVector), p3, angleFlat);
-	if (abs(p3.X() - p4.X()) < angularTolerance)
-	{
-		p3 = helperFunctions::rotatePointWorld(p3, M_PI / 2.0);
-		p4 = helperFunctions::rotatePointWorld(p4, M_PI / 2.0);
-		angleFlat += M_PI / 2.0;
-	}
-
-	// compute vertical rotation
-	double angleVert = acos(abs(p4.Z() - p3.Z()) / p3.Distance(p4));
-	p4.Rotate(gp_Ax1(p3, gp_Vec(0,1,0)), angleVert);
-	// mirror the rotation if incorrect
-	if (abs(p3.X() - p4.X()) < angularTolerance)
-	{
-		angleVert = -angleVert;
-		p4.Rotate(gp_Ax1(p3, gp_Vec(0, 1, 0)), 2 * angleVert);
-	}
-
 	gp_Pnt lllPoint;
 	gp_Pnt urrPoint;
-	helperFunctions::bBoxDiagonal(pointList, &lllPoint, &urrPoint, SettingsCollection::getInstance().windowBuffer(), angleFlat, angleVert);
+	helperFunctions::bBoxDiagonal(pointList, &lllPoint, &urrPoint, SettingsCollection::getInstance().windowBuffer());
 	if (lllPoint.IsEqual(urrPoint, SettingsCollection::getInstance().linearTolerance())) { return TopoDS_Shape(); }
-	TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lllPoint, urrPoint, 0.0, angleFlat, angleVert);
+	TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lllPoint, urrPoint, 0.0);
 	helperFunctions::triangulateShape(boxShape);
 	return boxShape;
 }
@@ -2768,12 +2721,6 @@ std::vector<HalfEdge> helperFunctions::planarFaces2EdgeCluster(const std::vector
 			{
 				continue;
 			}
-
-			if (gp_Vec(otherP1, otherP2).IsParallel(currentVec, precision))
-			{
-				continue;
-			}
-
 			toolList.emplace_back(otherEdge);
 		}
 
@@ -2794,7 +2741,7 @@ std::vector<HalfEdge> helperFunctions::planarFaces2EdgeCluster(const std::vector
 				continue;
 			}
 
-			BoostBox3D splitBox = createBBox(currentTrimmedEdge.p1_, currentTrimmedEdge.p2_);
+			BoostBox3D splitBox = createBBox(currentTrimmedEdge.p1_, currentTrimmedEdge.p2_, precision * 2);
 
 			std::vector<std::pair<BoostBox3D, HalfEdge>> qSplitResult;
 			qSplitResult.clear();
@@ -2806,8 +2753,8 @@ std::vector<HalfEdge> helperFunctions::planarFaces2EdgeCluster(const std::vector
 			{
 				const HalfEdge& otherTrimmedEdge = otherSplitPair.second;
 
-				if (currentTrimmedEdge.p1_.IsEqual(otherTrimmedEdge.p1_, precision) && currentTrimmedEdge.p2_.IsEqual(otherTrimmedEdge.p2_, precision) ||
-					currentTrimmedEdge.p1_.IsEqual(otherTrimmedEdge.p2_, precision) && currentTrimmedEdge.p2_.IsEqual(otherTrimmedEdge.p1_, precision))
+				if (currentTrimmedEdge.p1_.Distance(otherTrimmedEdge.p1_) <= precision && currentTrimmedEdge.p2_.Distance(otherTrimmedEdge.p2_) <= precision ||
+					currentTrimmedEdge.p1_.Distance(otherTrimmedEdge.p2_) <= precision && currentTrimmedEdge.p2_.Distance(otherTrimmedEdge.p1_) <= precision)
 				{
 					isUnique = false;
 					break;
@@ -4269,10 +4216,17 @@ void helperFunctions::triangulateShape(const TopoDS_Shape& shape, bool force)
 			for (int i = 1; i <= 3; ++i)
 			{
 				GeomAPI_ProjectPointOnSurf proj( triangulation->Node(i), surf);
+				if (!proj.IsDone()) { break; }
 
 				Standard_Real u, v;
-				proj.LowerDistanceParameters(u, v);
-
+				try
+				{
+					proj.LowerDistanceParameters(u, v);
+				}
+				catch (const Standard_Failure& e)
+				{
+					break;
+				}
 				triangulation->SetUVNode(i, gp_Pnt2d(u, v));
 			}
 

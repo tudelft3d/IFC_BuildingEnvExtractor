@@ -2,6 +2,7 @@
 #define GeometryCache_GeometryCache_H
 
 #include "helper.h"
+#include "SettingsCollection.h"
 
 #include <array>
 
@@ -22,31 +23,49 @@ public:
 	const std::array<gp_Pnt, 3>& getPoints() { return points_; }
 };
 
-//TODO: new class maybe
 struct GeometryFingerprint
 {
-	long long sumX_ = 0;
-	long long sumY_ = 0;
-	long long sumZ_ = 0;
-	long long sumPt_ = 0;
+	std::uint64_t hash_ = 14695981039346656037ULL;
+	std::uint64_t sumPt_ = 0;
 
 	GeometryFingerprint(const TopoDS_Shape& geom)
 	{
+		std::uint64_t sum = 0;
+		std::uint64_t sum2 = 0;
+		const double& precision_ = SettingsCollection::getInstance().linearTolerance();
+
 		for (TopExp_Explorer expl(geom, TopAbs_VERTEX); expl.More(); expl.Next()) {
 			gp_Pnt evalPoint = BRep_Tool::Pnt(TopoDS::Vertex(expl.Current()));
-			sumX_ += static_cast<int>(std::ceil(evalPoint.X() * 1e6));
-			sumY_ += static_cast<int>(std::ceil(evalPoint.Y() * 1e6));
-			sumZ_ += static_cast<int>(std::ceil(evalPoint.Z() * 1e6));
-			sumPt_++;
+
+			const auto x = static_cast<std::int64_t>( std::llround(evalPoint.X() / precision_));
+			const auto y = static_cast<std::int64_t>( std::llround(evalPoint.Y() / precision_));
+			const auto z = static_cast<std::int64_t>( std::llround(evalPoint.Z() / precision_));
+
+			std::uint64_t vertexHash = 14695981039346656037ULL;
+
+			auto combine = [&vertexHash](std::uint64_t value)
+			{
+				vertexHash ^= value;
+				vertexHash *= 1099511628211ULL;
+			};
+
+			combine(static_cast<std::uint64_t>(x));
+			combine(static_cast<std::uint64_t>(y));
+			combine(static_cast<std::uint64_t>(z));
+
+			// Order-independent aggregation
+			sum += vertexHash;
+			sum2 += vertexHash * vertexHash;
+
+			++sumPt_;
 		}
+
+		hash_ = sum ^ (sum2 + 0x9e3779b97f4a7c15ULL);
 	}
 
 	bool operator==(const GeometryFingerprint& other) const
 	{
-		return
-			sumX_ == other.sumX_ &&
-			sumY_ == other.sumY_ &&
-			sumZ_ == other.sumZ_ &&
+		return hash_ == other.hash_ &&
 			sumPt_ == other.sumPt_;
 	}
 };
@@ -57,15 +76,13 @@ struct GeometryFingerprintHash
 	{
 		size_t seed = 0;
 
-		auto combine = [&seed](size_t value)
+		auto combine = [&seed](std::uint64_t value)
 		{
-			seed ^= value + 0x9e3779b9 + (seed << 6) + (seed >> 2);
+			seed ^= std::hash<std::uint64_t>{}(value)+ 0x9e3779b9 + (seed << 6) + (seed >> 2);
 		};
 
-		combine(std::hash<long long>{}(f.sumX_));
-		combine(std::hash<long long>{}(f.sumY_));
-		combine(std::hash<long long>{}(f.sumZ_));
-		combine(std::hash<long long>{}(f.sumPt_));
+		combine(f.hash_);
+		combine(f.sumPt_);
 
 		return seed;
 	}
@@ -124,6 +141,8 @@ public:
 	void addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objectTranslation, const double& gridRotation);
 
 	int size() const { return geometryCacheList_.size(); }
+
+	int instanceSize() const { return geometryInstanceCache_.size(); }
 
 	const GeometryCacheItem& getItem(int indx) const;
 

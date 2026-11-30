@@ -31,6 +31,8 @@ enum class ErrorID {
 	errorJsonMissingLoD,
 	errorJsonNoDivObjects,
 
+	warningInvalidIfcClass,
+
 	errorNoPoints,
 	errorFootprintFailed,
 	errorStoreyFailed,

@@ -73,7 +73,7 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 	if (forceSimple)
 	{
 		std::vector<std::string> ignoreSimplificationList =	settings.getIgnoreSimplificationList();
-		if (std::find(ignoreSimplificationList.begin(), ignoreSimplificationList.end(), guid) != ignoreSimplificationList.end())
+		if (std::find(ignoreSimplificationList.begin(), ignoreSimplificationList.end(), guid) == ignoreSimplificationList.end())
 		{
 			geometryShape_ = helperFunctions::boxSimplefyShape(geometryShape_);
 			processed = true;;
@@ -98,6 +98,7 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 	{
 		ErrorCollection::getInstance().addError(ErrorID::warningDenseMesh, guid);
 		settings.setDenseMesh(true);
+
 		if (settings.ignoreComplex()) { return; }
 	}
 
@@ -133,9 +134,9 @@ void GeometryInstance::init(const std::string& guid, bool forceSimple)
 	return;
 }
 
-bool GeometryCache::addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objectTranslation, const double& gridRotation)
+void GeometryCache::addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objectTranslation, const double& gridRotation)
 {
-	if (!brepElem) { return false; }
+	if (!brepElem) { return; }
 	const IfcSchema::IfcProduct* product = brepElem->product()->as<IfcSchema::IfcProduct>();
 
 	if (!SettingsCollection::getInstance().ignoreIsExternal()) //this might create voxel interior issues?

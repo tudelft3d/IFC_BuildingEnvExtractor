@@ -1093,9 +1093,7 @@ TopoDS_Face CJGeoCreator::eleminateInnerVoids(const TopoDS_Face& theFace)
 			int voxelIndx = voxelGrid_->getCloseByVoxel(facePoint);
 			voxel* boxel = voxelGrid_->getVoxelPtr(voxelIndx);
 
-			if (boxel == nullptr) { continue; }
-
-			if (boxel->getIsIntersecting() || boxel->getIsInside())
+			if (boxel == nullptr || boxel->getIsIntersecting() || boxel->getIsInside())
 			{
 				insideCounter++;
 			}

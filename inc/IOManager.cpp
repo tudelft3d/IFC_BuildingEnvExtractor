@@ -626,12 +626,13 @@ void IOManager::setDefaultSemantic(CJT::CityObject& cityBuildingObject, CJT::Cit
 	CJT::Building_Type rootType = CJT::Building_Type::Building;
 	CJT::Building_Type childType = CJT::Building_Type::BuildingPart;
 
-	int buildingTypeId = findBuildingType(internalDataManager_->getSourceFiles());
+	BuildingType buildingTypeId = findBuildingType(internalDataManager_->getSourceFiles());
+	std::cout << "\n";
 
 	switch (buildingTypeId)
 	{
 #if defined(USE_IFC4x2) || defined(USE_IFC4x3) || defined(USE_IFC4x3add1) || defined(USE_IFC4x3add2)
-	case 2: // is brdige
+	case BuildingType::IfcBridge: // is brdige
 		buildingName = internalDataManager_->getIfcObjectName<IfcSchema::IfcBridge>("IfcBridge", false);
 		buildingAttributes = internalDataManager_->getBuildingInformation<IfcSchema::IfcBridge>();
 		rootType = CJT::Building_Type::Bridge;
@@ -639,25 +640,25 @@ void IOManager::setDefaultSemantic(CJT::CityObject& cityBuildingObject, CJT::Cit
 		break;
 #endif // USE_IFC4x3
 #if defined(USE_IFC4x3) || defined(USE_IFC4x3add1) || defined(USE_IFC4x3add2)
-	case 3:  // is road
+	case BuildingType::IfcRoad:  // is road
 		buildingName = internalDataManager_->getIfcObjectName<IfcSchema::IfcRoad>("IfcRoad", false);
 		buildingAttributes = internalDataManager_->getBuildingInformation<IfcSchema::IfcRoad>();
 		rootType = CJT::Building_Type::Road;
 		childType = CJT::Building_Type::Road;
 		break;
-	case 4: // is railway
+	case BuildingType::IfcRailway: // is railway
 		buildingName = internalDataManager_->getIfcObjectName<IfcSchema::IfcRailway>("IfcRailway", false);
 		buildingAttributes = internalDataManager_->getBuildingInformation<IfcSchema::IfcRailway>();
 		rootType = CJT::Building_Type::Railway;
 		childType = CJT::Building_Type::Railway;
 		break;
-	case 5: // is marinefacilty
+	case BuildingType::IfcMarineFacility: // is marinefacilty
 		buildingName = internalDataManager_->getIfcObjectName<IfcSchema::IfcMarineFacility>("IfcMarineFacility", false);
 		buildingAttributes = internalDataManager_->getBuildingInformation<IfcSchema::IfcMarineFacility>();
 		break;
 #endif
 	default:
-	case 1: // is building
+	case BuildingType::IfcBuilding: // is building
 		buildingName = internalDataManager_->getIfcObjectName<IfcSchema::IfcBuilding>("IfcBuilding", false);
 		buildingAttributes = internalDataManager_->getBuildingInformation<IfcSchema::IfcBuilding>();
 		break;
@@ -795,7 +796,7 @@ std::unique_ptr<gp_Pnt> IOManager::FetchMainEntranceLocation(std::unique_ptr<gp_
 	return nullptr;
 }
 
-int IOManager::findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList )
+BuildingType IOManager::findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList )
 {
 	int buildingCount = fileList[0]->instances_by_type<IfcSchema::IfcBuilding>()->size();
 	int bridgeCount = 0;
@@ -815,15 +816,15 @@ int IOManager::findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList 
 
 	if ((buildingCount > 0) + (bridgeCount > 0) + (roadCount > 0) + (railwayCount > 0) + (marineCount > 0) > 1)
 	{
-		std::cout << errorWarningStringEnum::getString(ErrorID::warningIfcMistypedSpatialStructures) << "\n\n";
+		std::cout << errorWarningStringEnum::getString(ErrorID::warningIfcMistypedSpatialStructures) << "\n";
 	}
 
 	auto checkCount = [](int count, const char* name)
 	{
-		std::cout << CommunicationStringEnum::getString(CommunicationStringID::infoConstructionTypeFound) << name << "\n\n";
+		std::cout << CommunicationStringEnum::getString(CommunicationStringID::infoConstructionTypeFound) << name << "\n";
 		if (count > 1)
 		{
-			std::cout << errorWarningStringEnum::getString( ErrorID::warningIfcMultipleSpatialStructures) << name << "\n\n";
+			std::cout << errorWarningStringEnum::getString( ErrorID::warningIfcMultipleSpatialStructures) << name << "\n";
 		}
 		return;
 	};
@@ -831,29 +832,29 @@ int IOManager::findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList 
 	if (buildingCount != 0)
 	{
 		checkCount(buildingCount, "IfcBuilding");
-		return 1;		
+		return BuildingType::IfcBuilding;
 	}
-	if (bridgeCount > 1)
+	if (bridgeCount >= 1)
 	{
 		checkCount(bridgeCount, "IfcBridge");
-		return 2;		
+		return BuildingType::IfcBridge;		
 	}
-	if (roadCount > 1)
+	if (roadCount >= 1)
 	{
 		checkCount(roadCount, "IfcRoad");
-		return 3;	
+		return BuildingType::IfcRoad;
 	}
-	if (railwayCount > 1)
+	if (railwayCount >= 1)
 	{
 		checkCount(railwayCount, "IfcRailway");
-		return 4;		
+		return BuildingType::IfcRailway;
 	}
-	if (marineCount > 1)
+	if (marineCount >= 1)
 	{
 		checkCount(marineCount, "IfcMarineFacility");
-		return 5;		
+		return BuildingType::IfcBuilding;
 	}
-	return 0;
+	return BuildingType::IfcBuilding;
 }
 
 void IOManager::createCompanionFile()

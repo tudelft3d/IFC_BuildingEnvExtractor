@@ -465,7 +465,7 @@ std::string errorWarningStringEnum::getString(ErrorID id, bool withImportance)
 		break;
 	}	
 	case ErrorID::warningIfcMistypedSpatialStructures: {
-		coms = "Multiple different IfcFacility classes found! IfcBuilding is used as type";
+		coms = "Multiple different IfcFacility classes found! Attempting to guess IfcFacility class type";
 		importance = CommunicationStringImportanceID::warning;
 		break;
 	}

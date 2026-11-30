@@ -7,6 +7,15 @@
 #include <string>
 #include <vector>
 
+enum class BuildingType {
+	IfcBuilding,
+	IfcBridge,
+	IfcRoad,
+	IfcRailway,
+	IfcMarineFacility
+};
+
+
 /// <summary>
 /// Manages and facilitates the communication between the user and the rest of the application
 /// </summary>
@@ -101,7 +110,7 @@ private:
 	/// fetch main entrance location
 	std::unique_ptr <gp_Pnt> FetchMainEntranceLocation(std::unique_ptr<gp_Pnt> location);
 
-	int findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList);
+	BuildingType findBuildingType(const std::vector<IfcParse::IfcFile*>& fileList);
 
 	// creates companion file to georeference non-georefencable files
 	void createCompanionFile();

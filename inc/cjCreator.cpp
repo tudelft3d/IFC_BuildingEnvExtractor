@@ -3329,7 +3329,7 @@ CJT::GeoObject CJGeoCreator::makeLoD10(DataManager* h, CJT::Kernel* kernel, int 
 	CJT::GeoObject geoObject;
 	if (kernel != nullptr)
 	{
-		CJT::GeoObject geoObject = kernel->convertToJSON(bbox, "1.0");
+		geoObject = kernel->convertToJSON(bbox, "1.0");
 		createSemanticData(&geoObject, bbox);
 	}
 

@@ -407,30 +407,8 @@ public:
 
 	// planar simplification code
 
-	/// creates face collection that represent the merged input shapes
-	static std::vector<TopoDS_Face> planarFaces2Outline(const std::vector<TopoDS_Face>& planarFaces);
-	/// fuses all the planar faces into a complex planar face structure
-	static std::vector<TopoDS_Shape> planarFaces2Cluster(const std::vector<TopoDS_Face>& planarFaces); //TODO: i want this removed
-	/// creates a cluster of non-intersecting and non-overlapping edges
-	static std::vector<HalfEdge> planarFaces2EdgeCluster(const std::vector<TopoDS_Face>& planarFaces);
-	/// isolate the halfedges that seperate faces from void
-	static std::vector<HalfEdge> getTransitionalEdges(const std::vector<HalfEdge>& planarEdgeCluster, const std::vector<TopoDS_Face>& planarFaces);
-	/// creates the index for the edgecluster creation process, ignores meshing double edges 
-	static bgi::rtree<std::pair<BoostBox3D, HalfEdge>, bgi::rstar<25>> makeEdgeClusterIndx(const std::vector<TopoDS_Face>& planarFaces);
-	/// create loops or of a planar edge cluster
-	static std::vector<HalfEdgeLoop> planarEdgeCluster2Loops(std::vector<HalfEdge>& planarEdgeCluster);
-	/// create loops or of a planar edge cluster
-	static std::vector<HalfEdgeLoop> planarEdgeCluster2Loops(const std::vector<HalfEdge>& planarEdgeCluster, bool untangle = false);
-	/// eliminate the non-vital loops
-	static std::vector<HalfEdgeLoop> loops2Outer(const std::vector<HalfEdgeLoop>& planarLoopList, const std::vector<TopoDS_Face>& planarFaces);
-	/// construct planar faces from the outerLoops
-	static std::vector<TopoDS_Face> outerLoops2Faces(const std::vector<HalfEdgeLoop>& outerLoopList);
 	/// removes the inner wires from a planar face that fall below the threshold
 	static std::vector<TopoDS_Face> cullSmallVoids(const std::vector<TopoDS_Face>& faceList, double tSize);
-	/// split HalfEdge in multipleHalfEdges
-	static std::vector<HalfEdge> splitHalfEdge(const HalfEdge& argument, const std::vector<HalfEdge>& toolList);
-	/// split HalfEdge with another HalfEdge
-	static bool splitHalfEdge(const HalfEdge& argument, const HalfEdge& tool, double precision, double& t);
 
 	/// IFC related code
 

@@ -994,7 +994,7 @@ void CJGeoCreator::makeFloorSection(std::vector<TopoDS_Face>& facesOut, DataMana
 		return;
 	}
 
-	facesOut = helperFunctions::planarFaces2Outline(splitFaceList);
+	facesOut = helperFunctions::mergeFaces(splitFaceList);
 	facesOut = helperFunctions::cullSmallVoids(facesOut, SettingsCollection::getInstance().minimalInnerWire());
 	return;
 }
@@ -1058,13 +1058,27 @@ void CJGeoCreator::makeFloorSectionComplex(
 		return;
 	}
 
-	std::vector<TopoDS_Shape> faceCluster = helperFunctions::planarFaces2Cluster(cleanedFaceList);
+	TopTools_ListOfShape projectedFaceList;
+	for (const TopoDS_Face& cleanedFace : cleanedFaceList)
+	{
+		projectedFaceList.Append(cleanedFace);
+	}
+
+	BRepAlgoAPI_Fuse fuser;
+	fuser.SetArguments(projectedFaceList);
+	fuser.Build();
+
+	std::vector<TopoDS_Shape> faceCluster;
+	for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
+		TopoDS_Face splitFace = TopoDS::Face(expl.Current());
+		faceCluster.emplace_back(splitFace);
+	}
 
 	std::vector<TopoDS_Face> innerFaces;
 	std::vector<TopoDS_Face> outerFaces;
 	SplitInAndOuterHFaces(faceCluster[0], innerFaces, outerFaces);
-	intFacesOut = helperFunctions::planarFaces2Outline(innerFaces);
-	extFacesOut = helperFunctions::planarFaces2Outline(outerFaces);
+	intFacesOut = helperFunctions::mergeFaces(innerFaces);
+	extFacesOut = helperFunctions::mergeFaces(outerFaces);
 
 	return;
 }
@@ -1737,10 +1751,9 @@ std::vector<T> CJGeoCreator::simplefyFacePool(const std::vector<T>& surfaceList,
 				}
 				productAreaMap[currentProduct] += currentArea;
 			}
-			TopoDS_Face mergedFace = mergeFaces(tempFaceList);
-			if (!mergedFace.IsNull())
+			std::vector<TopoDS_Face> mergedShape = helperFunctions::mergeFaces(tempFaceList);
+			if (mergedShape.empty())
 			{
-
 				// get the surface type of the type that has the largest area
 				double maxArea = 0;
 				const IfcSchema::IfcProduct* surfaceProduct = nullptr;
@@ -1753,13 +1766,16 @@ std::vector<T> CJGeoCreator::simplefyFacePool(const std::vector<T>& surfaceList,
 					}
 				}
 
-				if constexpr (usePair)
+				for (const TopoDS_Face& mergedFace : mergedShape)
 				{
-					cleanedFaceList.emplace_back(std::make_pair(mergedFace, surfaceProduct));
-				}
-				else
-				{
-					cleanedFaceList.emplace_back(mergedFace);
+					if constexpr (usePair)
+					{
+						cleanedFaceList.emplace_back(std::make_pair(mergedFace, surfaceProduct));
+					}
+					else
+					{
+						cleanedFaceList.emplace_back(mergedFace);
+					}
 				}
 			}
 			else
@@ -1827,63 +1843,6 @@ bgi::rtree<std::pair<BoostBox3D, TopoDS_Face>, bgi::rstar<25>> CJGeoCreator::ind
 	}
 	return cuttingFaceIdx;
 }
-
-
-TopoDS_Face CJGeoCreator::mergeFaces(const std::vector<TopoDS_Face>& mergeFaces) {
-	if (mergeFaces.size() == 1) { return mergeFaces[0]; }
-
-	double precision = SettingsCollection::getInstance().linearTolerance();
-	gp_Vec clusterNormal = helperFunctions::computeFaceNormal(mergeFaces[0]);
-	gp_Vec horizontalNormal = gp_Vec(0, 0, 1);
-
-	gp_Trsf transform;
-	std::vector<TopoDS_Face> mergingFaces;
-	if (clusterNormal.Magnitude() < precision)
-	{
-		return TopoDS_Face();
-	}
-
-	if (!clusterNormal.IsParallel(horizontalNormal, precision))
-	{
-		std::optional<gp_Pnt> optionalbasePoint = helperFunctions::getPointOnFace(mergeFaces[0]);
-
-		if (optionalbasePoint == std::nullopt) { return TopoDS_Face(); }
-
-		gp_Vec normalCrossProduct = clusterNormal ^ horizontalNormal;
-		gp_Ax1 rotationAxis(*optionalbasePoint, normalCrossProduct);
-		Standard_Real rotationAngle = clusterNormal.AngleWithRef(horizontalNormal, rotationAxis.Direction());
-
-		transform.SetRotation(rotationAxis, rotationAngle);
-
-		for (const TopoDS_Face& face : mergeFaces) {
-			BRepBuilderAPI_Transform transformer(face, transform);
-			if (transformer.IsDone()) {
-				TopoDS_Face dubface = TopoDS::Face(transformer.Shape());
-				mergingFaces.emplace_back(dubface);
-			}
-		}
-	}
-	else
-	{
-		mergingFaces = mergeFaces;
-	}
-
-	std::vector<TopoDS_Face> cleanedMergingFaces = helperFunctions::removeDubFaces(mergingFaces);
-	std::vector<TopoDS_Face> mergedFaces =  helperFunctions::planarFaces2Outline(cleanedMergingFaces);
-
-	if (mergedFaces.empty())
-	{
-		//TODO: add error
-		return TopoDS_Face();
-	}
-
-	TopoDS_Face mergedFace = mergedFaces[0];
-
-	transform.Invert();
-	BRepBuilderAPI_Transform transformer(mergedFace, transform);
-	return TopoDS::Face(transformer.Shape());
-}
-
 
 TopoDS_Face makeFace(const std::vector<gp_Pnt>& voxelPointList, const std::vector<int>& pointFaceIndx) {
 	gp_Pnt p0(voxelPointList[pointFaceIndx[0]]);
@@ -2052,7 +2011,7 @@ std::vector<TopoDS_Shape> CJGeoCreator::getTopObjects(DataManager* h)
 std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<SurfaceGridPair>& rCollectionList)
 {
 	std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
-	std::vector<TopoDS_Face> projectedFaceList;
+	TopTools_ListOfShape projectedFaceList;
 
 	for (const SurfaceGridPair& currentGroup : rCollectionList) //TODO: centralize this to avoid repeated tesselation of the same faces
 	{
@@ -2063,42 +2022,29 @@ std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<Surfa
 		{
 			TopoDS_Face flatTesselatedFace = helperFunctions::projectFaceFlat(tesselatedFace, 0);
 			if (flatTesselatedFace.IsNull()) { continue; }
-			projectedFaceList.emplace_back(flatTesselatedFace);
+			projectedFaceList.Append(flatTesselatedFace);
+			
 		}
 	}
 
-	if (projectedFaceList.empty()) { return {}; }
+	if (projectedFaceList.IsEmpty()) { return {}; }
 
-	std::vector<double> areaList;
-	for (const TopoDS_Face& currentFace : projectedFaceList)
+	BRepAlgoAPI_Fuse fuser;
+	fuser.SetTools(projectedFaceList);
+	fuser.SetArguments(projectedFaceList);
+	fuser.Build();
+
+	if (fuser.IsDone())
 	{
-		double currentArea = helperFunctions::computeArea(currentFace);
-		areaList.emplace_back(currentArea);
+		fuser.SimplifyResult();
+		std::vector<TopoDS_Face> outList;
+		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
+			TopoDS_Face face = TopoDS::Face(expl.Current());
+			outList.emplace_back(face);
+		}
+		return outList;
 	}
-
-	projectedFaceList = helperFunctions::sortShapes(projectedFaceList, areaList);
-	std::reverse(projectedFaceList.begin(), projectedFaceList.end());
-
-	std::vector<HalfEdge> edgeCluster = helperFunctions::planarFaces2EdgeCluster(projectedFaceList);
-
-	//std::cout << "in" << std::endl;
-	//for (const HalfEdge& e : edgeCluster)
-	//{
-	//	DebugUtils::printPoint(e.getP1());
-	//	DebugUtils::printPoint(e.getP2());
-	//}
-	//std::cout << "out" << std::endl;
-
-
-	std::vector<HalfEdge> outerEdges = helperFunctions::getTransitionalEdges(edgeCluster, projectedFaceList);
-
-
-	std::vector<HalfEdgeLoop> outerLoopList = helperFunctions::planarEdgeCluster2Loops(outerEdges);
-	std::vector<TopoDS_Face> clippedFaceList = helperFunctions::outerLoops2Faces(outerLoopList);
-
-	clippedFaceList = helperFunctions::cullSmallVoids(clippedFaceList, SettingsCollection::getInstance().minimalInnerWire());
-	helperFunctions::printTime(startTime, std::chrono::steady_clock::now());
-	return clippedFaceList;
+	return {};
 }
 
 
@@ -3244,7 +3190,7 @@ void CJGeoCreator::makeSimpleLodRooms(DataManager* h, CJT::Kernel* kernel, std::
 		// simplefy and store the LoD0.2 faces
 		if (settingsCollection.make02() || settingsCollection.make12())
 		{
-			for (TopoDS_Face& face : helperFunctions::planarFaces2Outline(flatFaceList))
+			for (TopoDS_Face& face : helperFunctions::mergeFaces(flatFaceList))
 			{
 				face.Move(trsf);
 				if (settingsCollection.make02())

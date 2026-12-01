@@ -1102,7 +1102,6 @@ TopoDS_Face CJGeoCreator::eleminateInnerVoids(const TopoDS_Face& theFace)
 		{
 			faceMaker.Add(innerWire);
 		}
-	
 	}
 	TopoDS_Face currentCleanFace = faceMaker.Face();
 	return currentCleanFace;
@@ -6262,12 +6261,17 @@ void CJGeoCreator::productToGeoObject(DataManager* h, CJT::Kernel* kernel, const
 
 		if (kernel != nullptr)
 		{
-			CJT::GeoObject geoObject = kernel->convertToJSON(cleanShape, lodNum);
-			geoObject.setSurfaceTypeValues(TypeValueList);
-			geoObject.appendSurfaceData(attributeMap);
-			listMutex.lock();
-			geoObjectListOut.emplace_back(geoObject);
-			listMutex.unlock();
+			try
+			{
+				CJT::GeoObject geoObject = kernel->convertToJSON(cleanShape, lodNum);
+				geoObject.setSurfaceTypeValues(TypeValueList);
+				geoObject.appendSurfaceData(attributeMap);
+				listMutex.lock();
+				geoObjectListOut.emplace_back(geoObject);
+				listMutex.unlock();
+			}
+			catch (const std::runtime_error&) { }
+
 		}
 
 		FileWriter::storageObject storageItem;

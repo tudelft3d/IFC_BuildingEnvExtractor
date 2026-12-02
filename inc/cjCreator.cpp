@@ -1069,15 +1069,9 @@ void CJGeoCreator::makeFloorSectionComplex(
 	fuser.SetTools(projectedFaceList);
 	fuser.Build();
 
-	std::vector<TopoDS_Shape> faceCluster;
-	for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
-		TopoDS_Face splitFace = TopoDS::Face(expl.Current());
-		faceCluster.emplace_back(splitFace);
-	}
-
 	std::vector<TopoDS_Face> innerFaces;
 	std::vector<TopoDS_Face> outerFaces;
-	SplitInAndOuterHFaces(faceCluster[0], innerFaces, outerFaces);
+	SplitInAndOuterHFaces(fuser.Shape(), innerFaces, outerFaces);
 
 	intFacesOut = helperFunctions::mergeFaces(innerFaces, true);
 	extFacesOut = helperFunctions::mergeFaces(outerFaces, true);
@@ -2030,7 +2024,6 @@ std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<Surfa
 	}
 
 	if (projectedFaceList.empty()) { return {}; }
-
 	return helperFunctions::mergeFaces(projectedFaceList, true);
 }
 

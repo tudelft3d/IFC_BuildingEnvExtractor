@@ -262,7 +262,7 @@ RCollection::RCollection(const std::vector<TopoDS_Face>& theFaceColletion)
 		projectedFaces.emplace_back(flattenedFace);
 	}
 
-	std::vector<TopoDS_Face> flatFaceList = helperFunctions::mergeFaces(projectedFaces);
+	std::vector<TopoDS_Face> flatFaceList = helperFunctions::mergeFaces(projectedFaces, true);
 	if (flatFaceList.size() < 1) { return; }
 
 	theFlatFace_ = flatFaceList[0];

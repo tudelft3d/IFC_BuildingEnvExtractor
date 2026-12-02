@@ -1634,6 +1634,86 @@ void helperFunctions::positiveFlatFaces(std::vector<TopoDS_Face>& theFaceList)
 	return;
 }
 
+void diagnoseFuseResult(const TopoDS_Shape& shape)
+{
+	if (shape.IsNull())
+	{
+		std::cout << "Fuse result is NULL\n";
+		return;
+	}
+
+	std::cout << "\n========== FUSE RESULT ==========\n";
+
+	std::cout << "Top-level shape type: "
+		<< shape.ShapeType() << '\n';
+
+	std::cout << "Is valid: "
+		<< BRepCheck_Analyzer(shape).IsValid() << '\n';
+
+	const TopAbs_ShapeEnum types[] = {
+		TopAbs_SOLID,
+		TopAbs_SHELL,
+		TopAbs_FACE,
+		TopAbs_WIRE,
+		TopAbs_EDGE,
+		TopAbs_VERTEX
+	};
+
+	const char* names[] = {
+		"Solids",
+		"Shells",
+		"Faces",
+		"Wires",
+		"Edges",
+		"Vertices"
+	};
+
+	for (int i = 0; i < 6; ++i)
+	{
+		int count = 0;
+
+		for (TopExp_Explorer exp(shape, types[i]);
+			exp.More(); exp.Next())
+		{
+			++count;
+		}
+
+		std::cout << names[i] << ": " << count << '\n';
+	}
+
+	// Map each unique edge to the faces that use it.
+	TopTools_IndexedDataMapOfShapeListOfShape edgeFaces;
+
+	TopExp::MapShapesAndAncestors(
+		shape,
+		TopAbs_EDGE,
+		TopAbs_FACE,
+		edgeFaces
+	);
+
+	int sharedEdges = 0;
+	int nonManifoldEdges = 0;
+
+	for (int i = 1; i <= edgeFaces.Extent(); ++i)
+	{
+		int faceCount = edgeFaces.FindFromIndex(i).Extent();
+
+		if (faceCount > 1)
+			++sharedEdges;
+
+		if (faceCount > 2)
+			++nonManifoldEdges;
+	}
+
+	std::cout << "Unique edges: " << edgeFaces.Extent() << '\n';
+	std::cout << "Edges shared by multiple faces: "
+		<< sharedEdges << '\n';
+	std::cout << "Edges shared by more than two faces: "
+		<< nonManifoldEdges << '\n';
+
+	std::cout << "=================================\n";
+}
+
 std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool forcePositiveZ)
 {
 	if (theFaceList.size() == 1) { return theFaceList; }
@@ -1664,6 +1744,37 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 	{
 		std::vector<TopoDS_Face> cleanedMergingFaces = faceGroup; helperFunctions::removeDubFaces(faceGroup);
 
+		if (cleanedMergingFaces.size() == 1)
+		{
+			outList.emplace_back(cleanedMergingFaces[0]);
+			continue;
+		}
+
+
+		std::sort(
+			cleanedMergingFaces.begin(),
+			cleanedMergingFaces.end(),
+			[](const TopoDS_Face& a, const TopoDS_Face& b)
+			{
+				Bnd_Box boxA, boxB;
+				BRepBndLib::Add(a, boxA);
+				BRepBndLib::Add(b, boxB);
+
+				Standard_Real ax1, ay1, az1, ax2, ay2, az2;
+				Standard_Real bx1, by1, bz1, bx2, by2, bz2;
+
+				boxA.Get(ax1, ay1, az1, ax2, ay2, az2);
+				boxB.Get(bx1, by1, bz1, bx2, by2, bz2);
+
+				if (ax1 != bx1) return ax1 < bx1;
+				if (ay1 != by1) return ay1 < by1;
+				if (ax2 != bx2) return ax2 < bx2;
+				if (ay2 != by2) return ay2 < by2;
+
+				return false;
+			}
+		);
+
 		TopTools_ListOfShape projectedFaceList;
 		for (TopoDS_Face& currentFace : cleanedMergingFaces)
 		{
@@ -1673,7 +1784,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 			}
 			projectedFaceList.Append(currentFace);
 		}
-		if (projectedFaceList.IsEmpty()) { return {}; }
+		if (projectedFaceList.IsEmpty()) { continue; }
 
 		TopTools_ListOfShape arguments;
 		TopTools_ListOfShape tools;
@@ -1694,8 +1805,42 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 		fuser.SetTools(tools);
 		fuser.SetFuzzyValue(1e-4); //TODO: check this
 		fuser.Build();
-		if (!fuser.IsDone()) return {};
+		if (!fuser.IsDone()) { continue; };
+
+		//diagnoseFuseResult(fuser);
+
+
 		fuser.SimplifyResult();
+
+		//diagnoseFuseResult(fuser);
+
+
+		int faceIndex = 0;
+
+		//for (TopExp_Explorer exp(fuser.Shape(), TopAbs_FACE);
+		//	exp.More(); exp.Next())
+		//{
+		//	TopoDS_Face face = TopoDS::Face(exp.Current());
+
+		//	GProp_GProps props;
+		//	BRepGProp::SurfaceProperties(face, props);
+
+		//	int wireCount = 0;
+		//	for (TopExp_Explorer wireExp(face, TopAbs_WIRE);
+		//		wireExp.More(); wireExp.Next())
+		//	{
+		//		++wireCount;
+		//	}
+
+		//	std::cout
+		//		<< "Face " << faceIndex++
+		//		<< " | Area: " << props.Mass()
+		//		<< " | Wires: " << wireCount
+		//		<< " | Orientation: " << face.Orientation()
+		//		<< '\n';
+
+		//	DebugUtils::printFaces(face);
+		//}
 
 
 		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {

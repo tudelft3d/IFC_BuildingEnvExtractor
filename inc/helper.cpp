@@ -1637,8 +1637,16 @@ void helperFunctions::positiveFlatFaces(std::vector<TopoDS_Face>& theFaceList)
 std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool forcePositiveZ)
 {
 	if (theFaceList.size() == 1) { return theFaceList; }
-
-	std::vector<std::vector<TopoDS_Face>> groupedFaces = groupFacesPlane(theFaceList);
+	std::vector<std::vector<TopoDS_Face>> groupedFaces;
+	if (forcePositiveZ)
+	{
+		groupedFaces = { theFaceList };
+	}
+	else
+	{
+		groupedFaces = groupFacesPlane(theFaceList);
+	}
+	
 
 	bool process = false;
 	for (size_t i = 0; i < groupedFaces.size(); i++)
@@ -1654,7 +1662,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 	std::vector<TopoDS_Face> outList;
 	for (std::vector<TopoDS_Face>& faceGroup : groupedFaces)
 	{
-		std::vector<TopoDS_Face> cleanedMergingFaces = helperFunctions::removeDubFaces(faceGroup);
+		std::vector<TopoDS_Face> cleanedMergingFaces = faceGroup; helperFunctions::removeDubFaces(faceGroup);
 
 		TopTools_ListOfShape projectedFaceList;
 		for (TopoDS_Face& currentFace : cleanedMergingFaces)
@@ -1664,19 +1672,31 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 				currentFace.Reverse();
 			}
 			projectedFaceList.Append(currentFace);
-			DebugUtils::printPoint(computeFaceNormal(currentFace));
 		}
 		if (projectedFaceList.IsEmpty()) { return {}; }
 
+		TopTools_ListOfShape arguments;
+		TopTools_ListOfShape tools;
+
+		arguments.Append(projectedFaceList.First());
+
+		for (TopTools_ListIteratorOfListOfShape it(projectedFaceList);
+			it.More(); it.Next())
+		{
+			if (it.Value() != projectedFaceList.First())
+			{
+				tools.Append(it.Value());
+			}
+		}
+
 		BRepAlgoAPI_Fuse fuser;
+		fuser.SetArguments(arguments);
+		fuser.SetTools(tools);
 		fuser.SetFuzzyValue(1e-4); //TODO: check this
-		fuser.SetArguments(projectedFaceList);
-		fuser.SetTools(projectedFaceList);
 		fuser.Build();
-
-		if (!fuser.IsDone()) { return {}; }
-
+		if (!fuser.IsDone()) return {};
 		fuser.SimplifyResult();
+
 
 		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
 			TopoDS_Face face = TopoDS::Face(expl.Current());

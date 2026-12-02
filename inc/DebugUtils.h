@@ -47,6 +47,8 @@ struct DebugUtils {
 	static void WriteToTxt(const std::vector<TopoDS_Face>& shapeList, const std::string& pathString, bool append = false);
 	static void WriteToTxt(const std::vector<TopoDS_Shape>& shapeList, const std::string& pathString, bool append = false);
 
+	/// prints general info about a face
+	static void outputFaceDiagnostic(const TopoDS_Face& theShape, int num);
 	/// prints the issues that a face has
 	static void outPutFaceError(const TopoDS_Face& theShape);
 	/// prints the issues that a wire has

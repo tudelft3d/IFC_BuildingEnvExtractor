@@ -228,6 +228,71 @@ void DebugUtils::WriteToTxt(const std::vector<TopoDS_Shape>& shapeList, const st
 	outputFile.close();
 }
 
+void DebugUtils::outputFaceDiagnostic(const TopoDS_Face& theShape, int num)
+{
+	std::cout << "\n--- Face " << num << " ---\n";
+	outPutFaceError(theShape);
+	
+	Handle(Geom_Surface) surface = BRep_Tool::Surface(theShape);
+
+	std::cout << "Surface type: ";
+	if (surface->IsKind(STANDARD_TYPE(Geom_Plane)))
+	{
+		std::cout << "Geom_Plane\n";
+
+		Handle(Geom_Plane) plane =
+			Handle(Geom_Plane)::DownCast(surface);
+
+		gp_Pln pln = plane->Pln();
+
+		std::cout << "Plane origin: "
+			<< pln.Location().X() << ", "
+			<< pln.Location().Y() << ", "
+			<< pln.Location().Z() << '\n';
+
+		std::cout << "Plane normal: "
+			<< pln.Axis().Direction().X() << ", "
+			<< pln.Axis().Direction().Y() << ", "
+			<< pln.Axis().Direction().Z() << '\n';
+	}
+	else
+	{
+		std::cout << "'not Geom_Plane\n";
+	}
+
+	std::cout << "Orientation: "
+		<< (theShape.Orientation() == TopAbs_FORWARD ? "FORWARD" :
+			theShape.Orientation() == TopAbs_REVERSED ? "REVERSED" :
+			"OTHER") << '\n';
+
+	// 4. Wire count
+	int wireCount = 0;
+	for (TopExp_Explorer exp(theShape, TopAbs_WIRE); exp.More(); exp.Next())
+	{
+		++wireCount;
+	}
+
+	std::cout << "Wire count: " << wireCount << '\n';
+
+	// 5. Edge count and tolerances
+	int edgeCount = 0;
+	double maxEdgeTolerance = 0.0;
+
+	for (TopExp_Explorer exp(theShape, TopAbs_EDGE); exp.More(); exp.Next())
+	{
+		TopoDS_Edge edge = TopoDS::Edge(exp.Current());
+		++edgeCount;
+
+		double tol = BRep_Tool::Tolerance(edge);
+		maxEdgeTolerance = std::max(maxEdgeTolerance, tol);
+	}
+
+	std::cout << "Edge count: " << edgeCount << '\n';
+	std::cout << "Maximum edge tolerance: " << maxEdgeTolerance << '\n';
+
+	return;
+}
+
 void DebugUtils::outPutFaceError(const TopoDS_Face& theShape)
 {
 	BRepCheck_Analyzer analyzer(theShape);
@@ -245,11 +310,6 @@ void DebugUtils::outPutFaceError(const TopoDS_Face& theShape)
 	else
 	{
 		std::cout << "Face is valid\n";
-	}
-	std::cout << "Face precision: " << BRep_Tool::Tolerance(theShape) << "\n";
-	for (TopExp_Explorer exp(theShape, TopAbs_WIRE); exp.More(); exp.Next()) {
-		TopoDS_Wire wire = TopoDS::Wire(exp.Current());
-		outputWireError(wire);
 	}
 	return;
 }
@@ -272,11 +332,6 @@ void DebugUtils::outputWireError(const TopoDS_Wire& theShape)
 		std::cout << "Wire is valid" << std::endl;
 	}
 
-	for (TopExp_Explorer expl(theShape, TopAbs_EDGE); expl.More(); expl.Next())
-	{
-		TopoDS_Edge currentEdge = TopoDS::Edge(expl.Current());
-		std::cout << "Edge precision: " << BRep_Tool::Tolerance(currentEdge) << "\n";
-	}
 	return;
 }
 

@@ -2013,7 +2013,7 @@ std::vector<TopoDS_Shape> CJGeoCreator::getTopObjects(DataManager* h)
 std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<SurfaceGridPair>& rCollectionList)
 {
 	std::chrono::steady_clock::time_point startTime = std::chrono::steady_clock::now();
-	TopTools_ListOfShape projectedFaceList;
+	std::vector<TopoDS_Face> projectedFaceList;
 
 	for (const SurfaceGridPair& currentGroup : rCollectionList) //TODO: centralize this to avoid repeated tesselation of the same faces
 	{
@@ -2024,29 +2024,14 @@ std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<Surfa
 		{
 			TopoDS_Face flatTesselatedFace = helperFunctions::projectFaceFlat(tesselatedFace, 0);
 			if (flatTesselatedFace.IsNull()) { continue; }
-			projectedFaceList.Append(flatTesselatedFace);
+			projectedFaceList.emplace_back(flatTesselatedFace);
 			
 		}
 	}
 
-	if (projectedFaceList.IsEmpty()) { return {}; }
+	if (projectedFaceList.empty()) { return {}; }
 
-	BRepAlgoAPI_Fuse fuser;
-	fuser.SetTools(projectedFaceList);
-	fuser.SetArguments(projectedFaceList);
-	fuser.Build();
-
-	if (fuser.IsDone())
-	{
-		fuser.SimplifyResult();
-		std::vector<TopoDS_Face> outList;
-		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
-			TopoDS_Face face = TopoDS::Face(expl.Current());
-			outList.emplace_back(face);
-		}
-		return outList;
-	}
-	return {};
+	return helperFunctions::mergeFaces(projectedFaceList, true);
 }
 
 

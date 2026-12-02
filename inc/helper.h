@@ -361,8 +361,12 @@ public:
 
 	/// merges the input wires in the correct order
 	static TopoDS_Wire mergeWireOrientated(const TopoDS_Wire& baseWire, const TopoDS_Wire& mergingWire);
+	/// groups the faces that are lying on a single plane
+	static std::vector<std::vector<TopoDS_Face>> groupFacesPlane(const std::vector<TopoDS_Face>& theFaceList);
+	/// rotates all the faces of a list of horizontal faces to z = +1
+	static void positiveFlatFaces(std::vector<TopoDS_Face>& theFaceList);
 	/// merge faces that rest against eachother
-	static std::vector<TopoDS_Face> mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool communicate = false);
+	static std::vector<TopoDS_Face> mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool forcePositiveZ = false);
 	/// attempts to close an open wire
 	static TopoDS_Wire closeWireOrientated(const TopoDS_Wire& baseWire);
 

@@ -1057,8 +1057,6 @@ gp_Vec helperFunctions::newellsNormal(const std::vector<gp_Pnt>& pointList)
 	{
 		return normal;
 	}
-
-	normal.Normalized();
 	return normal.Normalized();
 }
 
@@ -1564,69 +1562,128 @@ TopoDS_Wire helperFunctions::mergeWireOrientated(const TopoDS_Wire& baseWire, co
 	return TopoDS_Wire();
 }
 
-std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool communicate)
+std::vector<std::vector<TopoDS_Face>> helperFunctions::groupFacesPlane(const std::vector<TopoDS_Face>& theFaceList)
+{
+	struct PlaneKey
+	{
+		int64_t nx, ny, nz, d;
+
+		bool operator==(const PlaneKey& other) const
+		{
+			return nx == other.nx &&
+				ny == other.ny &&
+				nz == other.nz &&
+				d == other.d;
+		}
+	};
+
+	struct PlaneKeyHash
+	{
+		size_t operator()(const PlaneKey& k) const
+		{
+			size_t h = std::hash<int64_t>{}(k.nx);
+
+			auto combine = [&h](int64_t v)
+			{
+				h ^= std::hash<int64_t>{}(v)
+					+0x9e3779b9 + (h << 6) + (h >> 2);
+			};
+
+			combine(k.ny);
+			combine(k.nz);
+			combine(k.d);
+
+			return h;
+		}
+	};
+
+	std::unordered_map<PlaneKey, size_t, PlaneKeyHash> lookup;
+	std::vector<std::vector<TopoDS_Face>> groups;
+
+	for (const TopoDS_Face& currentFace : theFaceList)
+	{
+		gp_Vec faceNormal = computeFaceNormal(currentFace);
+		gp_Pnt facePoint = helperFunctions::getFirstPointShape(currentFace);
+		double planeOffset = faceNormal.Dot(facePoint.XYZ());
+
+		PlaneKey key{
+		   static_cast<int64_t>(std::llround(faceNormal.X() / 1e-6)),
+		   static_cast<int64_t>(std::llround(faceNormal.Y() / 1e-6)),
+		   static_cast<int64_t>(std::llround(faceNormal.Z() / 1e-6)),
+		   static_cast<int64_t>(std::llround(planeOffset / 1e-6))
+		};
+
+		auto [it, inserted] =
+			lookup.emplace(key, groups.size());
+
+		if (inserted)
+			groups.emplace_back();
+
+		groups[it->second].push_back(currentFace);
+	}
+	return groups;
+}
+
+void helperFunctions::positiveFlatFaces(std::vector<TopoDS_Face>& theFaceList)
+{
+	for (TopoDS_Face& theFace : theFaceList)
+	{
+		gp_Vec faceNormal = computeFaceNormal(theFace);
+		if (faceNormal.Z() < 0) { theFace.Reverse(); }
+	}
+	return;
+}
+
+std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool forcePositiveZ)
 {
 	if (theFaceList.size() == 1) { return theFaceList; }
 
-	double precision = SettingsCollection::getInstance().linearTolerance();
-	gp_Vec clusterNormal = helperFunctions::computeFaceNormal(theFaceList[0]);
-	gp_Vec horizontalNormal = gp_Vec(0, 0, 1);
+	std::vector<std::vector<TopoDS_Face>> groupedFaces = groupFacesPlane(theFaceList);
 
-	gp_Trsf transform;
-	std::vector<TopoDS_Face> mergingFaces;
-	if (clusterNormal.Magnitude() < precision)
+	bool process = false;
+	for (size_t i = 0; i < groupedFaces.size(); i++)
 	{
-		return {};
-	}
-
-	if (!clusterNormal.IsParallel(horizontalNormal, precision))
-	{
-		std::optional<gp_Pnt> optionalbasePoint = helperFunctions::getPointOnFace(theFaceList[0]);
-
-		if (optionalbasePoint == std::nullopt) { return {}; }
-
-		gp_Vec normalCrossProduct = clusterNormal ^ horizontalNormal;
-		gp_Ax1 rotationAxis(*optionalbasePoint, normalCrossProduct);
-		Standard_Real rotationAngle = clusterNormal.AngleWithRef(horizontalNormal, rotationAxis.Direction());
-
-		transform.SetRotation(rotationAxis, rotationAngle);
-
-		for (const TopoDS_Face& face : theFaceList) {
-			BRepBuilderAPI_Transform transformer(face, transform);
-			if (transformer.IsDone()) {
-				TopoDS_Face dubface = TopoDS::Face(transformer.Shape());
-				mergingFaces.emplace_back(dubface);
-			}
+		if (groupedFaces[i].size() > 1)
+		{
+			process = true;
+			break;
 		}
 	}
-	else
-	{
-		mergingFaces = theFaceList;
-	}
+	if (!process) { return theFaceList; }
 
-	std::vector<TopoDS_Face> cleanedMergingFaces = helperFunctions::removeDubFaces(mergingFaces);
-
-	TopTools_ListOfShape projectedFaceList;
-	for (const TopoDS_Face& currentFace : cleanedMergingFaces)
-	{
-		projectedFaceList.Append(currentFace);
-	}
-	if (projectedFaceList.IsEmpty()) { return {}; }
-
-	BRepAlgoAPI_Fuse fuser;
-	fuser.SetFuzzyValue(1e-4); //TODO: check this
-	fuser.SetArguments(projectedFaceList);
-	fuser.Build();
-
-	if (!fuser.IsDone()) { return {}; }
-
-	fuser.SimplifyResult();
 	std::vector<TopoDS_Face> outList;
-	for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
-		TopoDS_Face face = TopoDS::Face(expl.Current());
-		outList.emplace_back(face);
+	for (std::vector<TopoDS_Face>& faceGroup : groupedFaces)
+	{
+		std::vector<TopoDS_Face> cleanedMergingFaces = helperFunctions::removeDubFaces(faceGroup);
+
+		TopTools_ListOfShape projectedFaceList;
+		for (TopoDS_Face& currentFace : cleanedMergingFaces)
+		{
+			if (forcePositiveZ && computeFaceNormal(currentFace).Z() < 0)
+			{
+				currentFace.Reverse();
+			}
+			projectedFaceList.Append(currentFace);
+			DebugUtils::printPoint(computeFaceNormal(currentFace));
+		}
+		if (projectedFaceList.IsEmpty()) { return {}; }
+
+		BRepAlgoAPI_Fuse fuser;
+		fuser.SetFuzzyValue(1e-4); //TODO: check this
+		fuser.SetArguments(projectedFaceList);
+		fuser.SetTools(projectedFaceList);
+		fuser.Build();
+
+		if (!fuser.IsDone()) { return {}; }
+
+		fuser.SimplifyResult();
+
+		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
+			TopoDS_Face face = TopoDS::Face(expl.Current());
+			outList.emplace_back(face);
+		}
 	}
-	return outList;
+	return outList;	
 }
 
 TopoDS_Wire helperFunctions::closeWireOrientated(const TopoDS_Wire& baseWire) {
@@ -1959,45 +2016,6 @@ std::vector<TopoDS_Face> helperFunctions::TessellateFace(const TopoDS_Face& theF
 	{
 		return { theFace };
 	}
-
-
-	//double precision = SettingsCollection::getInstance().linearTolerance();
-	//if (isFlat(theFace) || knownIsFlat) //if flat only curves need to be replaced
-	//{
-	//	TopoDS_Wire outerWire = BRepTools::OuterWire(theFace);
-	//	if (outerWire.IsNull()) { return {}; }
-	//	if (!outerWire.Closed()) { return {}; }
-
-	//	TopoDS_Wire cleanWire = replaceCurves(outerWire);
-
-	//	gp_Pnt p0 = getFirstPointShape(cleanWire);
-	//	Handle(Geom_Plane) plane = new Geom_Plane(p0, computeFaceNormal(theFace));
-	//	BRepBuilderAPI_MakeFace faceMaker(plane, cleanWire, precision);
-
-	//	if (!faceMaker.IsDone())
-	//	{
-	//		return {};
-	//	}
-
-	//	std::vector<TopoDS_Wire> wireList = {};
-	//	for (TopExp_Explorer expl(theFace, TopAbs_WIRE); expl.More(); expl.Next())
-	//	{
-	//		TopoDS_Wire currentWire = TopoDS::Wire(expl.Current());
-	//		if (currentWire.IsEqual(outerWire)) { continue; }
-	//		
-	//		TopoDS_Wire cleanWire = replaceCurves(currentWire);
-	//		faceMaker.Add(cleanWire);
-
-	//	}
-	//	if (!faceMaker.IsDone())
-	//	{
-	//		return {};
-	//	}
-
-	//	TopoDS_Face tesselatedFace = faceMaker.Face();
-	//	helperFunctions::fixFace(&tesselatedFace);
-	//	return { tesselatedFace };
-	//}
 
 	// if not flat surface has to be meshed and the flat components have to be joined
 	std::vector<TopoDS_Face> triangulatedFaces = TriangulateFace(theFace);

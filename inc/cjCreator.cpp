@@ -361,7 +361,7 @@ std::vector<RCollection> CJGeoCreator::mergeRoofSurfaces(std::vector<SurfaceGrid
 		faceList.insert(faceList.end(), currentCleanFaceList.begin(), currentCleanFaceList.end());
 	}
 
-	std::vector<TopoDS_Face> mergedfaceList = helperFunctions::mergeFaces(faceList, true);
+	std::vector<TopoDS_Face> mergedfaceList = helperFunctions::mergeFaces(faceList);
 
 	for (const TopoDS_Face& currentCleanFace : mergedfaceList)
 	{
@@ -994,7 +994,7 @@ void CJGeoCreator::makeFloorSection(std::vector<TopoDS_Face>& facesOut, DataMana
 		return;
 	}
 
-	facesOut = helperFunctions::mergeFaces(splitFaceList);
+	facesOut = helperFunctions::mergeFaces(splitFaceList, true);
 	facesOut = helperFunctions::cullSmallVoids(facesOut, SettingsCollection::getInstance().minimalInnerWire());
 	return;
 }
@@ -1066,6 +1066,7 @@ void CJGeoCreator::makeFloorSectionComplex(
 
 	BRepAlgoAPI_Fuse fuser;
 	fuser.SetArguments(projectedFaceList);
+	fuser.SetTools(projectedFaceList);
 	fuser.Build();
 
 	std::vector<TopoDS_Shape> faceCluster;
@@ -1077,8 +1078,9 @@ void CJGeoCreator::makeFloorSectionComplex(
 	std::vector<TopoDS_Face> innerFaces;
 	std::vector<TopoDS_Face> outerFaces;
 	SplitInAndOuterHFaces(faceCluster[0], innerFaces, outerFaces);
-	intFacesOut = helperFunctions::mergeFaces(innerFaces);
-	extFacesOut = helperFunctions::mergeFaces(outerFaces);
+
+	intFacesOut = helperFunctions::mergeFaces(innerFaces, true);
+	extFacesOut = helperFunctions::mergeFaces(outerFaces, true);
 
 	return;
 }
@@ -3190,7 +3192,8 @@ void CJGeoCreator::makeSimpleLodRooms(DataManager* h, CJT::Kernel* kernel, std::
 		// simplefy and store the LoD0.2 faces
 		if (settingsCollection.make02() || settingsCollection.make12())
 		{
-			for (TopoDS_Face& face : helperFunctions::mergeFaces(flatFaceList))
+
+			for (TopoDS_Face& face : helperFunctions::mergeFaces(flatFaceList, true))
 			{
 				face.Move(trsf);
 				if (settingsCollection.make02())

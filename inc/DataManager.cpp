@@ -425,9 +425,18 @@ void DataManager::timedAddObjectListToIndex(const std::string& typeName, std::un
 		UnitStringEnum::getString(UnitStringID::seconds) << "                                                " << std::endl;
 }
 
-int DataManager::getObjectShapeLocation(const IfcSchema::IfcProduct* product, bool isSpace)
+int DataManager::getObjectShapeLocation(const IfcSchema::IfcProduct* product)
 {
 	std::string objectType = product->declaration().name();
+
+	if (objectType == "IfcSpace")
+	{
+		auto objectSearch = spaceIndxLookup_.find(product->GlobalId());
+		if (objectSearch == spaceIndxLookup_.end()) { return -1; }
+		return objectSearch->second;
+	}
+
+
 	const std::shared_lock<std::shared_mutex> lock(indexMutex_);
 	auto typeSearch = productIndxLookup_.find(objectType);
 	if (typeSearch == productIndxLookup_.end()) { return -1; }
@@ -1389,19 +1398,8 @@ std::string DataManager::getIfcObjectName(const std::string& objectTypeName, Ifc
 
 TopoDS_Shape DataManager::getObjectShapeFromMem(const IfcSchema::IfcProduct* product, bool isSimple)
 {
-	// filter with lookup
-	std::string objectType = product->declaration().name();
-	std::unordered_set<std::string> openingObjects = SettingsCollection::getInstance().getOpeningObjectsList();
-
-	if (openingObjects.find(objectType) == openingObjects.end() &&
-		objectType != "IfcDoor" && objectType != "IfcWindow"
-		) { isSimple = false; }
-
-	bool isSpace = (objectType == "IfcSpace");
-	int obbjectShapeLocation = getObjectShapeLocation(product, isSpace);
-
+	int obbjectShapeLocation = getObjectShapeLocation(product);
 	if (obbjectShapeLocation == -1) { return {}; }
-
 	std::shared_lock<std::shared_mutex> lookupMutex(indexMutex_);
 	const GeometryCacheItem& currentProductData = geometryCache_.getItem(obbjectShapeLocation);
 	return currentProductData.getGeo(true);
@@ -1451,7 +1449,7 @@ TopoDS_Shape DataManager::getObjectShape(const IfcSchema::IfcProduct* product, b
 
 	std::vector<IfcGeom::filter_t> filters;
 	filters.emplace_back(IfcGeom::instance_id_filter(true, false, { (int)product->id() }));
-	ifcopenshell::geometry::Settings iteratorSettings = SettingsCollection::getInstance().iteratorSettings(isSimple);
+	ifcopenshell::geometry::Settings iteratorSettings = SettingsCollection::getInstance().iteratorSettings(isSimple, true);
 
 	for (size_t i = 0; i < getSourceFileCount(); i++)
 	{

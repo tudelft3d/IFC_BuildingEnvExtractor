@@ -1806,10 +1806,14 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 		fuser.SetFuzzyValue(1e-4); //TODO: check this
 		fuser.Build();
 		if (!fuser.IsDone()) { continue; };
+		if (fuser.HasErrors()) { continue; }
 
 		//diagnoseFuseResult(fuser);
 
-
+		if (!BRepCheck_Analyzer(fuser.Shape()).IsValid())
+		{
+			continue;
+		}
 		fuser.SimplifyResult();
 
 		//diagnoseFuseResult(fuser);
@@ -1841,7 +1845,6 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 
 		//	DebugUtils::printFaces(face);
 		//}
-
 
 		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
 			TopoDS_Face face = TopoDS::Face(expl.Current());

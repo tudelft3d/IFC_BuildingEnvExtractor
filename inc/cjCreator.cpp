@@ -1063,7 +1063,7 @@ void CJGeoCreator::makeFloorSectionComplex(
 	{
 		projectedFaceList.Append(cleanedFace);
 	}
-
+	//TODO: fix this
 	BRepAlgoAPI_Fuse fuser;
 	fuser.SetArguments(projectedFaceList);
 	fuser.SetTools(projectedFaceList);

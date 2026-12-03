@@ -118,7 +118,7 @@ private:
 	/// get the kernel which contains the product with the supplied product guid
 	IfcGeom::Iterator* getIteratorPtr(const std::string& productGuid);	
 	/// gets shapes from memory without checking for correct adjusted boolean
-	int getObjectShapeLocation(const IfcSchema::IfcProduct* product, bool isSpace = false);
+	int getObjectShapeLocation(const IfcSchema::IfcProduct* product);
 
 	/// get the product representation from the object from the kernel
 	IfcSchema::IfcRepresentation* getProductRepPtr(const IfcSchema::IfcProduct* product);

@@ -675,6 +675,8 @@ std::string JsonObjectInEnum::getString(JsonObjectInID id)
 		return "Merge semantic objects";	
 	case JsonObjectInID::JSONBAG02:
 		return "BAG02";
+	case JsonObjectInID::JSONVersion:
+		return "CityJSON version";
 
 	case JsonObjectInID::outputFormat:
 		return "Output format";

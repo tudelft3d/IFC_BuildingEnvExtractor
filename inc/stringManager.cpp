@@ -113,6 +113,10 @@ std::string CommunicationStringEnum::getString(CommunicationStringID id)
 		return CommunicationStringImportanceEnum::getString(CommunicationStringImportanceID::info) + "Computing LoD0.2 Storeys";
 	case CommunicationStringID::infoComputingStoreys03:
 		return CommunicationStringImportanceEnum::getString(CommunicationStringImportanceID::info) + "Computing LoD0.3 Storeys";
+	case CommunicationStringID::infoComputingSimpleRooms:
+		return CommunicationStringImportanceEnum::getString(CommunicationStringImportanceID::info) + "Computing 2.5D spaces";
+	case CommunicationStringID::infoComputingComplexRooms:
+		return CommunicationStringImportanceEnum::getString(CommunicationStringImportanceID::info) + "Computing 3D spaces";
 	case CommunicationStringID::infoComputingLoD00:
 		return CommunicationStringImportanceEnum::getString(CommunicationStringImportanceID::info) + "Computing LoD0.0 Model";
 	case CommunicationStringID::infoComputingLoD02:

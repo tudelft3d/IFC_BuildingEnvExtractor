@@ -1742,7 +1742,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 	std::vector<TopoDS_Face> outList;
 	for (std::vector<TopoDS_Face>& faceGroup : groupedFaces)
 	{
-		std::vector<TopoDS_Face> cleanedMergingFaces = faceGroup; helperFunctions::removeDubFaces(faceGroup);
+		std::vector<TopoDS_Face> cleanedMergingFaces = helperFunctions::removeDubFaces(faceGroup);
 
 		if (cleanedMergingFaces.size() == 1)
 		{
@@ -1775,51 +1775,76 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 			}
 		);
 
-		TopTools_ListOfShape projectedFaceList;
+		std::vector<TopTools_ListOfShape> nestedList;
+		int maxSize = 200;
+
+		TopTools_ListOfShape shapeList;
 		for (TopoDS_Face& currentFace : cleanedMergingFaces)
 		{
 			if (forcePositiveZ && computeFaceNormal(currentFace).Z() < 0)
 			{
 				currentFace.Reverse();
 			}
-			projectedFaceList.Append(currentFace);
+			shapeList.Append(currentFace);
+
+			if (shapeList.Size() >= maxSize)
+			{
+				nestedList.emplace_back(shapeList);
+				shapeList.Clear();
+			}
 		}
-		if (projectedFaceList.IsEmpty()) { continue; }
+		if (!shapeList.IsEmpty())
+		{
+			nestedList.emplace_back(shapeList);
+		}
+
+		if (nestedList.empty()) { continue; }
 
 		TopTools_ListOfShape arguments;
-		TopTools_ListOfShape tools;
+		for (const TopTools_ListOfShape& shapeList : nestedList)
+		{
+			bool firstRun = arguments.IsEmpty();
+			if (firstRun)
+			{
+				arguments.Append(nestedList[0].First());
+			}
 
-		arguments.Append(projectedFaceList.First());
+			TopTools_ListOfShape tools;
 
-		for (TopTools_ListIteratorOfListOfShape it(projectedFaceList);
+			for (TopTools_ListIteratorOfListOfShape it(shapeList);
+				it.More(); it.Next())
+			{
+				if (!firstRun || it.Value() != shapeList.First())
+				{
+					tools.Append(it.Value());
+				}
+			}
+
+			BRepAlgoAPI_Fuse fuser;
+			fuser.SetArguments(arguments);
+			fuser.SetTools(tools);
+			fuser.SetFuzzyValue(1e-4); //TODO: check this
+			fuser.Build();
+			if (!fuser.IsDone()) { continue; };
+			if (fuser.HasErrors()) { continue; }
+			fuser.SimplifyResult();
+
+			arguments.Clear();
+			arguments.Append(fuser.Shape());
+			tools.Clear();
+		}
+
+		for (TopTools_ListIteratorOfListOfShape it(arguments);
 			it.More(); it.Next())
 		{
-			if (it.Value() != projectedFaceList.First())
-			{
-				tools.Append(it.Value());
+
+			for (TopExp_Explorer expl(it.Value(), TopAbs_FACE); expl.More(); expl.Next()) {
+				TopoDS_Face face = TopoDS::Face(expl.Current());
+				outList.emplace_back(face);
 			}
 		}
 
-		BRepAlgoAPI_Fuse fuser;
-		fuser.SetArguments(arguments);
-		fuser.SetTools(tools);
-		fuser.SetFuzzyValue(1e-4); //TODO: check this
-		fuser.Build();
-		if (!fuser.IsDone()) { continue; };
-		if (fuser.HasErrors()) { continue; }
-
-		//diagnoseFuseResult(fuser);
-
-		if (!BRepCheck_Analyzer(fuser.Shape()).IsValid())
-		{
-			continue;
-		}
-		fuser.SimplifyResult();
-
-		//diagnoseFuseResult(fuser);
-
-
-		int faceIndex = 0;
+		
 
 		//for (TopExp_Explorer exp(fuser.Shape(), TopAbs_FACE);
 		//	exp.More(); exp.Next())
@@ -1846,10 +1871,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 		//	DebugUtils::printFaces(face);
 		//}
 
-		for (TopExp_Explorer expl(fuser.Shape(), TopAbs_FACE); expl.More(); expl.Next()) {
-			TopoDS_Face face = TopoDS::Face(expl.Current());
-			outList.emplace_back(face);
-		}
+		
 	}
 	return outList;	
 }

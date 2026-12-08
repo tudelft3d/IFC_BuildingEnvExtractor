@@ -3047,6 +3047,9 @@ void CJGeoCreator::make2DStorey(
 }
 
 void CJGeoCreator::makeSimpleLodRooms(DataManager* h, CJT::Kernel* kernel, std::vector<CJT::CityObject>& roomCityObjects, int unitScale) {
+
+	std::cout << CommunicationStringEnum::getString(CommunicationStringID::infoComputingSimpleRooms) << std::endl;
+	
 	SettingsCollection& settingsCollection = SettingsCollection::getInstance();
 
 	gp_Trsf trsf;
@@ -3547,6 +3550,7 @@ std::vector< CJT::GeoObject> CJGeoCreator::makeLoD12(DataManager* h, CJT::Kernel
 	for (size_t i = 0; i < geometryBase.size(); i++)
 	{
 		TopoDS_Face currentFootprint = geometryBase[i];
+		if (currentFootprint.IsNull()) { continue; }
 		currentFootprint.Move(trsf);
 
 		BRepPrimAPI_MakePrism sweeper(currentFootprint, gp_Vec(0, 0, height), Standard_True);
@@ -4690,6 +4694,8 @@ std::vector< CJT::GeoObject>CJGeoCreator::makeLoD32(DataManager* h, CJT::Kernel*
 
 
 void CJGeoCreator::makeComplexLoDRooms(DataManager* h, CJT::Kernel* kernel, std::vector<CJT::CityObject>& roomCityObjects, int unitScale) {	
+
+	std::cout << CommunicationStringEnum::getString(CommunicationStringID::infoComputingComplexRooms) << std::endl;
 	gp_Trsf localRotationTrsf;
 	localRotationTrsf.SetRotation(gp_Ax1(gp_Pnt(0, 0, 0), gp_Vec(0, 0, 1)), -SettingsCollection::getInstance().gridRotation());
 

@@ -87,6 +87,8 @@ enum class CommunicationStringID {
 
 	infoComputingStoreys02,
 	infoComputingStoreys03,
+	infoComputingSimpleRooms,
+	infoComputingComplexRooms,
 	infoComputingLoD00,
 	infoComputingLoD02,
 	infoComputingLoD03,

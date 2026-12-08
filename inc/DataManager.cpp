@@ -837,24 +837,24 @@ void DataManager::AddBRepElementToIndex(int startIndx, int endIndx, std::mutex& 
 
 		const IfcSchema::IfcProduct* currentProduct = cacheItem.getProduct();
 
+		bg::model::box < BoostPoint3D> boundingBox = cacheItem.getBoundingBox();
 		if (currentProduct->declaration().name() == "IfcSpace")
 		{
 			std::lock_guard<std::mutex> spaceLock(spaceIndexMutex_);
 			int locationIdx = (int)spaceIndex_.size();
-			bg::model::box < BoostPoint3D> boundingBox = cacheItem.getBoundingBox();
-
+			
+			indexMutex_.lock();
 			spaceIndex_.insert(std::make_pair(boundingBox, (int)spaceIndex_.size()));
 			spaceIndxLookup_.insert({ currentProduct->GlobalId(), i });
+			indexMutex_.unlock();
 			continue;
 		}
 
-		bg::model::box < BoostPoint3D> boundingBox = cacheItem.getBoundingBox();
+		std::string productType = currentProduct->declaration().name();
 
 		indexMutex_.lock();
 		index_.insert(std::make_pair(boundingBox, i));
 		updateBoudingData(boundingBox);
-
-		std::string productType = currentProduct->declaration().name();
 
 		auto typeSearch = productIndxLookup_.find(productType);
 		if (typeSearch == productIndxLookup_.end())
@@ -957,9 +957,7 @@ std::vector<TopoDS_Shape> DataManager::getIndexedShapes()
 std::vector<TopoDS_Shape> DataManager::getIndexedBVOShapes()
 {
 	std::vector<TopoDS_Shape> shapeList;
-	auto spatialIndx = getSpaceIndexPointer();
-
-	for (const auto& [guid, locationIdx] : productIndxLookup_["IfcSpace"])
+	for (const auto& [guid, locationIdx] : spaceIndxLookup_)
 	{
 		const GeometryCacheItem& cacheItem = geometryCache_.getItem(locationIdx);
 
@@ -1142,11 +1140,13 @@ void DataManager::indexGeo()
 
 	if (spaceIndex_.empty() && settingsCollection.makeBAG02() && settingsCollection.makeRoofPrint())
 	{
-		std::cout << "\n";
-		ErrorCollection::getInstance().addError(ErrorID::errorNoSpacesBAG);
-		throw std::string(errorWarningStringEnum::getString(ErrorID::errorNoSpacesBAG));
+		//TODO: resolve this error
+		//std::cout << "\n";
+		//ErrorCollection::getInstance().addError(ErrorID::errorNoSpacesBAG);
+		//throw std::string(errorWarningStringEnum::getString(ErrorID::errorNoSpacesBAG));
 	}
 
+	bool needsFull = true;
 	if (settingsCollection.make02() && settingsCollection.makeBAG02() &&
 		!settingsCollection.make03() &&
 		!settingsCollection.make04() &&
@@ -1165,44 +1165,46 @@ void DataManager::indexGeo()
 		!settingsCollection.makeFootPrint() 
 		)
 	{
-		std::cout << "[INFO] No full index required\n\n";
-		return;
+		std::cout << "[INFO] No full index required";
+		needsFull = false;
 	}
-
-	if (settingsCollection.useDefaultDiv())
+	else
 	{
-		bool addToRoomIndex = false;
-		timedAddObjectListToIndex("IfcSlab", uniqueKeySet);
-		timedAddObjectListToIndex("IfcRoof", uniqueKeySet);
-		timedAddObjectListToIndex("IfcWall", uniqueKeySet);
-		timedAddObjectListToIndex("IfcCovering", uniqueKeySet);
-		timedAddObjectListToIndex("IfcBeam", uniqueKeySet);
-		timedAddObjectListToIndex("IfcColumn", uniqueKeySet);
-		timedAddObjectListToIndex("IfcPlate", uniqueKeySet);
-		timedAddObjectListToIndex("IfcMember", uniqueKeySet);
-		timedAddObjectListToIndex("IfcWindow", uniqueKeySet);
-		timedAddObjectListToIndex("IfcDoor", uniqueKeySet);
-		timedAddObjectListToIndex("IfcCurtainWall", uniqueKeySet);
-
-		if (settingsCollection.useProxy())
+		if (settingsCollection.useDefaultDiv())
 		{
 			bool addToRoomIndex = false;
-			timedAddObjectListToIndex("IfcBuildingElementProxy", uniqueKeySet, addToRoomIndex);
+			timedAddObjectListToIndex("IfcSlab", uniqueKeySet);
+			timedAddObjectListToIndex("IfcRoof", uniqueKeySet);
+			timedAddObjectListToIndex("IfcWall", uniqueKeySet);
+			timedAddObjectListToIndex("IfcCovering", uniqueKeySet);
+			timedAddObjectListToIndex("IfcBeam", uniqueKeySet);
+			timedAddObjectListToIndex("IfcColumn", uniqueKeySet);
+			timedAddObjectListToIndex("IfcPlate", uniqueKeySet);
+			timedAddObjectListToIndex("IfcMember", uniqueKeySet);
+			timedAddObjectListToIndex("IfcWindow", uniqueKeySet);
+			timedAddObjectListToIndex("IfcDoor", uniqueKeySet);
+			timedAddObjectListToIndex("IfcCurtainWall", uniqueKeySet);
+
+			if (settingsCollection.useProxy())
+			{
+				bool addToRoomIndex = false;
+				timedAddObjectListToIndex("IfcBuildingElementProxy", uniqueKeySet, addToRoomIndex);
+			}
 		}
-	}
-	else // add custom set div objects
-	{
-		std::vector<std::string> customDivTypeList = settingsCollection.getCustomDivList();
-		for (const std::string& customDivType : customDivTypeList)
+		else // add custom set div objects
 		{
-			timedAddObjectListToIndex(customDivType, uniqueKeySet);
+			std::vector<std::string> customDivTypeList = settingsCollection.getCustomDivList();
+			for (const std::string& customDivType : customDivTypeList)
+			{
+				timedAddObjectListToIndex(customDivType, uniqueKeySet);
+			}
 		}
 	}
 
 	AddBRepElementToIndex();
 	std::cout << "\n";
 
-	if (index_.empty())
+	if (index_.empty() && needsFull)
 	{
 		if (!SettingsCollection::getInstance().ignoreIsExternal())
 		{
@@ -1221,6 +1223,7 @@ void DataManager::indexGeo()
 		SettingsCollection::getInstance().disableClassSelectiveLoD();
 		return;
 	}
+
 
 	if (SettingsCollection::getInstance().hasDenseMesh())
 	{

@@ -172,6 +172,13 @@ void GeometryCache::addItem(IfcGeom::BRepElement* brepElem, const gp_Trsf& objec
 	geometryCacheList_.emplace_back(geometryCache);
 }
 
+void GeometryCache::sortItems(int beginIndx)
+{
+	std::stable_sort(geometryCacheList_.begin() + beginIndx, geometryCacheList_.end(),
+		[](const GeometryCacheItem& a, const GeometryCacheItem& b) { return a.getProduct()->id() < b.getProduct()->id(); }
+	);
+}
+
 const GeometryCacheItem& GeometryCache::getItem(int indx) const
 {
 	if (indx >= geometryCacheList_.size())

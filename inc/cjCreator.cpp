@@ -5332,6 +5332,8 @@ void CJGeoCreator::getOuterRayObjects(std::vector<std::pair<T, const IfcSchema::
 	double targetScore = std::accumulate(scoreList.begin(), scoreList.end(), 0) / coreUse;
 
 	std::vector<std::thread> threadList;
+	// each thread collects into its own list; joined in input order below so the result does not depend on thread timing
+	std::vector<std::vector<std::pair<T, const IfcSchema::IfcProduct*>>> threadResultList(coreUse);
 	std::mutex listMutex;
 	std::mutex processedCountMutex;
 
@@ -5364,8 +5366,8 @@ void CJGeoCreator::getOuterRayObjects(std::vector<std::pair<T, const IfcSchema::
 		beginIndx = endList + 1;
 
 		std::vector<int> sublist(startIdx, endIdx);
-		threadList.emplace_back([this, &outerSurfacePairList, sublist = std::move(sublist), &processedObjects, &processedCountMutex, &listMutex, &h, &faceIdx, &voxelIndex]() {
-			getOuterRayObjects<T>(outerSurfacePairList, sublist, processedObjects, processedCountMutex, listMutex, h, faceIdx, voxelIndex);
+		threadList.emplace_back([this, &threadResult = threadResultList[i], sublist = std::move(sublist), &processedObjects, &processedCountMutex, &listMutex, &h, &faceIdx, &voxelIndex]() {
+			getOuterRayObjects<T>(threadResult, sublist, processedObjects, processedCountMutex, listMutex, h, faceIdx, voxelIndex);
 		});
 	}
 
@@ -5376,6 +5378,11 @@ void CJGeoCreator::getOuterRayObjects(std::vector<std::pair<T, const IfcSchema::
 			thread.join();
 		}
 	}
+	for (const auto& threadResult : threadResultList)
+	{
+		outerSurfacePairList.insert(outerSurfacePairList.end(), threadResult.begin(), threadResult.end());
+	}
+	std::sort(externalValueList_.begin(), externalValueList_.end());
 	return;
 }
 

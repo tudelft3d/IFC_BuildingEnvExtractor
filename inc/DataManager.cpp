@@ -354,7 +354,7 @@ gp_Vec DataManager::computeObjectTranslation(const std::string& objectType)
 			iteratorSettings,
 			datacollection_[i].getFilePtr(),
 			filterFuncs,
-			SettingsCollection::getInstance().threadcount()
+			1 // one thread: a multithreaded iterator yields the object that finishes converting first, so the translation would change per run
 		);
 		if (!it.initialize()) { continue; }
 

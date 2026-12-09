@@ -1425,7 +1425,9 @@ std::vector<TopoDS_Shape> CJGeoCreator::computePrisms(const std::vector<TopoDS_F
 			}
 			if (!currentNormal.IsParallel(helperFunctions::computeFaceNormal(otherFace), angularTolerance)) { continue; }
 			if (!helperFunctions::pointOnShape(otherFace, currentPoint)) { continue; }
-			if (!helperFunctions::isSame(currentFace, otherFace)) { continue; }
+			// a coplanar face of the opposite orientation that holds this face's interior point is the other side of a shared wall,
+			// even when the two sides were split into different pieces
+			if (!currentNormal.IsOpposite(helperFunctions::computeFaceNormal(otherFace), angularTolerance) && !helperFunctions::isSame(currentFace, otherFace)) { continue; }
 			isDub = true;
 			break;
 		}

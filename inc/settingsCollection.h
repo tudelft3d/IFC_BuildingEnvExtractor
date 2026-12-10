@@ -474,7 +474,7 @@ public:
 
     int threadcount() const { return threadcount_; }
     // work is split over threadcount() - 1 worker threads, so fewer than 2 threads divides by zero
-    void setThreadcount(int value) { threadcount_ = std::max(2, value); }
+    void setThreadcount(int value);
     void setThreadcount(const nlohmann::json& json);
 
     int proxyCount() const { return proxyCount_; }

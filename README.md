@@ -527,7 +527,7 @@ Optional:
   * Toggles the output of a report file, see [this section](#report-json) for more info.
   * Default value = true
 * :ballot_box_with_check: "Threads" :ballot_box_with_check:
-  * Integer (>0)
+  * Integer (>1)
   * Sets the maximum allowed threads to be used.
   * Default value = hardware_concurrency (according to std::threads) * 3 - 2
 * :ballot_box_with_check: "Alias" :ballot_box_with_check:

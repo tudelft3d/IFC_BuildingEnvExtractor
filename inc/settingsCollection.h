@@ -99,6 +99,7 @@ private:
     std::vector<std::string> ignoreSimplificationList_;
 
     bool mergeSemantics_ = true;
+    std::string cityJSONVersion_ = "1.1";
 
 	// use 3 planes instead of volumetric voxel intersections
 	int intersectionLogic_ = 3;
@@ -405,6 +406,10 @@ public:
     bool mergeSemantics() const { return mergeSemantics_; }
     void setmergeSemantics(bool value) { mergeSemantics_ = value; }
     void setmergeSemantics(const nlohmann::json& json);
+
+    const std::string& cityJSONVersion() const { return cityJSONVersion_; }
+    void setCityJSONVersion(const std::string& value) { cityJSONVersion_ = value; }
+    void setCityJSONVersion(const nlohmann::json& json);
 
     int intersectionLogic() const { return intersectionLogic_; }
     void setIntersectionLogic(int value) { intersectionLogic_ = value; }

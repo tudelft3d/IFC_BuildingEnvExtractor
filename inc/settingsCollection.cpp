@@ -197,6 +197,7 @@ void SettingsCollection::setJSONRelatedSettings(const nlohmann::json& json)
 
 		setGeoReference(jsonDataJson);
 		setmergeSemantics(jsonDataJson);
+		setCityJSONVersion(jsonDataJson);
 	}
 	catch (const std::string& errorString)
 	{
@@ -1145,6 +1146,32 @@ void SettingsCollection::setmergeSemantics(const nlohmann::json& json)
 			ErrorCollection::getInstance().addError(exceptionId, mergeSemantics);
 			throw std::string(errorWarningStringEnum::getString(exceptionId) + mergeSemantics);
 		}
+	}
+	return;
+}
+
+void SettingsCollection::setCityJSONVersion(const nlohmann::json& json)
+{
+	std::string versionOName = JsonObjectInEnum::getString(JsonObjectInID::JSONVersion);
+	if (json.contains(versionOName))
+	{
+		std::string versionString = "";
+		try
+		{
+			versionString = getJsonString(json[versionOName]);
+		}
+		catch (const ErrorID& exceptionId)
+		{
+			ErrorCollection::getInstance().addError(exceptionId, versionOName);
+			throw std::string(errorWarningStringEnum::getString(exceptionId) + versionOName);
+		}
+		if (versionString != CJObjectEnum::getString(CJObjectID::v11) &&
+			versionString != CJObjectEnum::getString(CJObjectID::v20))
+		{
+			ErrorCollection::getInstance().addError(ErrorID::errorJsonInvalEntry, versionOName);
+			throw std::string(errorWarningStringEnum::getString(ErrorID::errorJsonInvalEntry) + versionOName);
+		}
+		setCityJSONVersion(versionString);
 	}
 	return;
 }

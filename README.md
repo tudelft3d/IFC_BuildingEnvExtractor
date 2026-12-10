@@ -352,6 +352,7 @@ The configuration json has a very simple structure. An example can be found belo
         "Generate site": 0,
         "Georeference" : 1,
         "Merge semantic objects": 1,
+        "CityJSON version": "1.1"
     },
     "Output format" : {
         "STEP file" : 0,
@@ -494,6 +495,10 @@ Optional:
   * Boolean
   * Toggles semantic objects to be merged if they have identical attributes.
   * Default value = true
+* :ballot_box_with_check: "JSON" "CityJSON version" :ballot_box_with_check:
+  * String, "1.1" or "2.0"
+  * Sets the CityJSON version of the output file. Both versions have the same structure for the objects the tool writes.
+  * Default value = "1.1"
 * :white_check_mark: "Output format" "STEP file" :white_check_mark:
   * Boolean
   * Toggles the copying of the output shaped to a .step file.

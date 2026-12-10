@@ -2,7 +2,7 @@
 #define GeometryCache_GeometryCache_H
 
 #include "helper.h"
-#include "SettingsCollection.h"
+#include "settingsCollection.h"
 
 #include <array>
 

@@ -105,7 +105,6 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::warningIfcMissingIsExternal, ErrorObject("I0017", errorWarningStringEnum::getString(ErrorID::warningIfcMissingIsExternal, false))},
 		{ErrorID::warningIFCMissingType, ErrorObject("I00018", errorWarningStringEnum::getString(ErrorID::warningIFCMissingType, false))},
 		{ErrorID::warningIFCNoRotationClass, ErrorObject("I00019", errorWarningStringEnum::getString(ErrorID::warningIFCNoRotationClass, false))},
-
 		{ErrorID::warningIssueencountered, ErrorObject("I0017", errorWarningStringEnum::getString(ErrorID::warningIssueencountered, false))},
 		{ErrorID::warningNoSolid, ErrorObject("I0018", errorWarningStringEnum::getString(ErrorID::warningNoSolid, false))},
 		{ErrorID::warningUnableToMesh, ErrorObject("I0019", errorWarningStringEnum::getString(ErrorID::warningUnableToMesh, false))},
@@ -115,7 +114,9 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::warningNoFootprint, ErrorObject("I0023", errorWarningStringEnum::getString(ErrorID::warningNoFootprint, false))},
 		{ErrorID::warningIfcIncorrectGeoRefTranslation, ErrorObject("I0024", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectGeoRefTranslation, false))},	
 		{ErrorID::warningDenseMesh, ErrorObject("I0025", errorWarningStringEnum::getString(ErrorID::warningDenseMesh, false))},
-
+		{ErrorID::warningIfcMultipleSpatialStructures, ErrorObject("I00026", errorWarningStringEnum::getString(ErrorID::warningIfcMultipleSpatialStructures, false))},
+		{ErrorID::warningIfcMistypedSpatialStructures, ErrorObject("I00027", errorWarningStringEnum::getString(ErrorID::warningIfcMistypedSpatialStructures, false))},
+		{ErrorID::warningIfcIncorrectCRS, ErrorObject("I00028", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectCRS, false))},
 
 		{ErrorID::warningUnableToSimplefy, ErrorObject("I0100", errorWarningStringEnum::getString(ErrorID::warningInputIncFootprintElev, false))},
 

@@ -473,6 +473,11 @@ std::string errorWarningStringEnum::getString(ErrorID id, bool withImportance)
 		importance = CommunicationStringImportanceID::warning;
 		break;
 	}
+	case ErrorID::warningIfcIncorrectCRS: {
+		coms = "CRS name follows invalid IFC syntax";
+		importance = CommunicationStringImportanceID::warning;
+		break;
+	}
 
 
 	case ErrorID::warningIssueencountered: {

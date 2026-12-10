@@ -71,6 +71,7 @@ enum class ErrorID {
 	warningIfcIncorrectGeoRefTranslation,
 	warningIfcMultipleSpatialStructures,
 	warningIfcMistypedSpatialStructures,
+	warningIfcIncorrectCRS,
 
 	warningIssueencountered,
 	warningNoSolid,

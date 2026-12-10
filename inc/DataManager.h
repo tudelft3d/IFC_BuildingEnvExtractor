@@ -208,6 +208,8 @@ public:
 	void getProjectionData(CJT::ObjectTransformation* transformation, CJT::metaDataObject* metaData);
 	// get the projection name from the file
 	std::string getProjection();
+	// formats the Crs name to OGC URL
+	std::string formatCrsName(const std::string& crsName);
 	/// gets the generic building information
 	template <typename T>
 	nlohmann::json getBuildingInformation();
@@ -223,8 +225,6 @@ public:
 
 	/// get the shape of an ifcproduct
 	TopoDS_Shape getObjectShape(const IfcSchema::IfcProduct* product, bool getNested = false, bool isSimple = false, bool fromMemOnly = false); //TODO: remove this
-
-
 };
 
 #endif // DATAMANAGER_DATAMANAGER_H

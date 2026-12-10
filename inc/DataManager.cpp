@@ -713,7 +713,7 @@ void DataManager::getScaleAndProjection(CJT::ObjectTransformation* transformatio
 	{
 		if (grefSetData["TargetCRS"].is_string())
 		{
-			metaData->setReferenceSystem(grefSetData["TargetCRS"]);
+			metaData->setReferenceSystem(formatCrsName(grefSetData["TargetCRS"]));
 		}
 	}
 	if (grefSetData.contains("Scale"))
@@ -737,9 +737,9 @@ void DataManager::getScaleAndProjection(CJT::ObjectTransformation* transformatio
 #if defined(USE_IFC4x3add1) || defined(USE_IFC4x3add2)
 		boost::optional<std::string> targetCRSOptionalName = mapConversion->TargetCRS()->Name();
 		if (targetCRSOptionalName->empty()) { return; }
-		metaData->setReferenceSystem(*targetCRSOptionalName);
+		metaData->setReferenceSystem(formatCrsName(*targetCRSOptionalName));
 #else
-		metaData->setReferenceSystem(mapConversion->TargetCRS()->Name());
+		metaData->setReferenceSystem(formatCrsName(mapConversion->TargetCRS()->Name()));
 #endif // defined(USE_IFC4x3add2)
 
 		if (mapConversion->Scale().has_value())
@@ -759,8 +759,10 @@ void DataManager::getScaleAndProjection(CJT::ObjectTransformation* transformatio
 }
 
 std::string DataManager::getProjection() {
-#if defined(USE_IFC2x3)
 
+	std::string crsName = "";
+
+#if defined(USE_IFC2x3)
 	nlohmann::json grefSetData = get2x3GeoData();
 	if (grefSetData.empty()) { return ""; }
 
@@ -768,7 +770,7 @@ std::string DataManager::getProjection() {
 	{
 		if (grefSetData["TargetCRS"].is_string())
 		{
-			 return grefSetData["TargetCRS"];
+			crsName = grefSetData["TargetCRS"];
 		}
 	}
 #else
@@ -785,13 +787,13 @@ std::string DataManager::getProjection() {
 #if defined(USE_IFC4x3add1) || defined(USE_IFC4x3add2)
 		boost::optional<std::string> targetCRSOptionalName = mapConversion->TargetCRS()->Name();
 		if (targetCRSOptionalName->empty()) { return ""; }
-		return *targetCRSOptionalName;
+		crsName = *targetCRSOptionalName;
 #else
-		return mapConversion->TargetCRS()->Name();
+		crsName = mapConversion->TargetCRS()->Name();
 #endif // defined(USE_IFC4x3add2)
 	}
 #endif // !USE_IFC4
-	return "";
+	return formatCrsName(crsName);
 }
 
 void DataManager::AddBRepElementToIndex()
@@ -915,6 +917,22 @@ void DataManager::populateAttributeLookup()
 	return;
 }
 
+
+std::string DataManager::formatCrsName(const std::string& crsName)
+{
+	if (crsName == "")
+	{
+		return "";
+	}
+
+	if (crsName.rfind("EPSG:", 0) != 0) {
+		ErrorCollection::getInstance().addError(ErrorID::warningIfcIncorrectCRS);
+		return crsName;
+	}
+
+	std::string cleanedName = crsName.substr(5);
+	return "http://www.opengis.net/def/crs/EPSG/0/" + cleanedName;
+}
 
 bool DataManager::hasSetUnits() {
 	for (size_t i = 0; i < getSourceFileCount(); i++)

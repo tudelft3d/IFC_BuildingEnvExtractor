@@ -1825,10 +1825,22 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 			fuser.SetTools(tools);
 			fuser.SetFuzzyValue(1e-4); //TODO: check this
 			fuser.Build();
-			// TODO: fix these continues so that faces are not lost
-			if (!fuser.IsDone()) { continue; };
-			if (fuser.HasErrors()) { continue; }
-			if (!BRepCheck_Analyzer(fuser.Shape()).IsValid()) { continue; }
+
+			if (!fuser.IsDone() ||
+				fuser.HasErrors() || 
+				!BRepCheck_Analyzer(fuser.Shape()).IsValid())
+			{
+				for (TopTools_ListIteratorOfListOfShape it(tools);
+					it.More(); it.Next())
+				{
+					for (TopExp_Explorer expl(it.Value(), TopAbs_FACE); expl.More(); expl.Next()) {
+						TopoDS_Face face = TopoDS::Face(expl.Current());
+						outList.emplace_back(face);
+					}
+				}
+				tools.Clear();
+				continue;
+			}
 			fuser.SimplifyResult();
 
 			arguments.Clear();

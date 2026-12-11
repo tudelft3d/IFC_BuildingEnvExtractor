@@ -1,4 +1,4 @@
-#define USE_IFC2x3
+#define USE_IFC4
 #define iterationVersion "0.5.0"
 
 #ifdef USE_IFC2x3
@@ -90,102 +90,6 @@ typedef std::pair<bg::model::box<BoostPoint3D>, int> Value;
 #ifndef HELPER_HELPER_H
 #define HELPER_HELPER_H
 
-struct FaceComplex { //TODO: find better location for this
-	std::vector<TopoDS_Face> faceList_;
-};
-
-struct HalfEdge
-{
-	gp_Pnt p1_;
-	gp_Pnt p2_;
-
-	bool isUsed_ = false;
-
-	HalfEdge(const gp_Pnt& p1, const gp_Pnt& p2) {
-		p1_ = p1; p2_ = p2;
-	}
-
-	HalfEdge(const TopoDS_Edge& theEdge);
-
-	const gp_Pnt& getP1() const { return p1_; }
-	const gp_Pnt& getP2() const { return p2_; }
-
-	void reverse() {
-		std::swap(p1_, p2_);
-		return;
-	}
-
-	HalfEdge reversed() const { return HalfEdge(p2_, p1_); }
-
-	bool operator== (const HalfEdge& other) {
-		if (!other.p1_.IsEqual(p1_, 1e-6)) { return false; }
-		if (!other.p2_.IsEqual(p2_, 1e-6)) { return false; }
-		return true;
-	}
-
-	gp_Vec getDir() const { return gp_Vec(p1_, p2_).Normalized(); }
-
-	bool isPartner(const HalfEdge& otherEdge) const { return (otherEdge.p1_.IsEqual(p2_, 1e-6) && otherEdge.p2_.IsEqual(p1_, 1e-6)); }
-	bool isSame(const HalfEdge& otherEdge) const { return (otherEdge.p1_.IsEqual(p1_, 1e-6) && otherEdge.p2_.IsEqual(p2_, 1e-6)); }
-};
-
-struct HalfEdgeLoop
-{
-	std::vector<HalfEdge> halfEdgeList_;
-
-	HalfEdgeLoop(const std::vector<HalfEdge>& HalfEdgeList) { halfEdgeList_ = HalfEdgeList; }
-
-	int size() const { return halfEdgeList_.size(); }
-
-	double zHeight() const {
-		
-		if (halfEdgeList_.empty())
-		{
-			return 0;
-		}
-		return halfEdgeList_[0].p1_.Z(); 
-	}
-
-	void reset() {
-		for (HalfEdge& currentEdge : halfEdgeList_)
-		{
-			currentEdge.isUsed_ = false;
-		}
-		return;
-	}
-
-	bool selfIntersects() const {
-		std::vector<gp_Pnt> pointList;
-		for (const HalfEdge& currentEdge : halfEdgeList_)
-		{
-			const gp_Pnt& currentPoint = currentEdge.getP1();
-
-			for (const gp_Pnt& otherP : pointList)
-			{
-				if (otherP.IsEqual(currentPoint, 1e-6))
-				{
-					return true;
-				}
-			}
-			pointList.emplace_back(currentPoint);
-		}
-		return false;
-	}
-
-	TopoDS_Wire getWire() const {
-		BRepBuilderAPI_MakeWire wireBuilder;
-		for (const HalfEdge& currentEdge : halfEdgeList_) {
-			TopoDS_Edge segment = BRepBuilderAPI_MakeEdge(currentEdge.p1_, currentEdge.p2_);
-			if (segment.IsNull()) { continue;}
-			wireBuilder.Add(segment);
-		}
-		wireBuilder.Build();
-		if (!wireBuilder.IsDone()) { return {}; }
-
-		return wireBuilder.Wire();
-	}
-};
-
 // helper functions that can be utilised everywhere
 struct helperFunctions{
 
@@ -218,6 +122,8 @@ public:
 	static std::vector<gp_Pnt> getPointGridOnWire(const TopoDS_Face& theface, const double& resolution);
 	/// check if points are equal
 	static bool pointIsSame(const BoostPoint3D& lp, const BoostPoint3D& rp);
+	/// returns the centroid of a pointlist
+	static gp_XYZ computeCentroid(const std::vector<gp_Pnt>& pointList);
 
 	/// bounding box creating code
 
@@ -232,8 +138,10 @@ public:
 	/// get the lllpoint and urr point of list of points
 	/// the rotation values will rotate the shape before creating the points of the box, afterwards the box needs to be rotated back to represent that actual bounding box
 	static bool bBoxDiagonal(const std::vector<gp_Pnt>& pointList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, const double buffer = 0, const double angle = 0, const double secondAngle = 0);
+	/// construct the smallest orientated bounding box in the xy plane
+	static void bBoxOrientatedXY(const std::vector<gp_Pnt>& pointList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, double* rotationAngle, const double buffer = 0);
 	/// construct the smallest orientated bounding box
-	static void bBoxOrientated(const std::vector<gp_Pnt>& pointList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, double* rotationAngle, const double buffer = 0);
+	static TopoDS_Shape bBoxOrientatedXYZ(const std::vector<gp_Pnt>& pointList, const double buffer = 0);
 	/// construct a bbox from a shape 
 	static bg::model::box <BoostPoint3D> createBBox(const TopoDS_Shape& shape, double buffer = 0.0);
 	/// construct a bbox from a list of shapes

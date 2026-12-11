@@ -71,6 +71,9 @@
 #include <gp_Quaternion.hxx>
 #include <TopTools_IndexedMapOfShape.hxx>
 
+#include <Eigen/Dense>
+#include <Eigen/Eigenvalues>
+
 template double helperFunctions::getLowestZ<TopoDS_Face>(const TopoDS_Face& shape);
 template double helperFunctions::getLowestZ<TopoDS_Shell>(const TopoDS_Shell& shape);
 template double helperFunctions::getLowestZ<TopoDS_Solid>(const TopoDS_Solid& shape);
@@ -108,49 +111,6 @@ template gp_Vec helperFunctions::computeFaceNormal(const TopoDS_Wire& theFace);
 
 template std::vector<TopoDS_Face> helperFunctions::sortShapes(const std::vector<TopoDS_Face>& shapeList, const std::vector<double>& sortingValues);
 template std::vector<TopoDS_Shape> helperFunctions::sortShapes(const std::vector<TopoDS_Shape>& shapeList, const std::vector<double>& sortingValues);
-
-// merges halfedges with the same direction into one single halfedge
-std::vector<HalfEdge> cleanHalfEdgeList(std::vector<HalfEdge> halfEdgeList) 
-{
-	if (halfEdgeList.empty()) { return{}; }
-
-	double precision = SettingsCollection::getInstance().linearTolerance();
-	std::vector<HalfEdge> cleanedHalfEdgeList;
-	gp_Vec startDir = halfEdgeList[0].getDir();
-	for (size_t i = 1; i < halfEdgeList.size(); i++) // search for a proper starting edge
-	{
-		const HalfEdge& currentEdge = halfEdgeList[i];
-		if (startDir.IsParallel(currentEdge.getDir(), precision)) { continue; }
-		std::rotate(halfEdgeList.begin(), halfEdgeList.begin() + i, halfEdgeList.end());
-		break;
-	}
-
-	for (size_t i = 0; i < halfEdgeList.size(); i++) // search for a proper starting edge
-	{
-		const HalfEdge& currentEdge = halfEdgeList[i];
-	}
-
-	gp_Pnt basePoint = halfEdgeList[0].p1_;
-	gp_Vec baseDir = halfEdgeList[0].getDir();
-	for (size_t i = 1; i < halfEdgeList.size(); i++)
-	{
-		const HalfEdge& currentEdge = halfEdgeList[i];
-		if (baseDir.IsParallel(currentEdge.getDir(), precision)) { continue; }
-		if (basePoint.IsEqual(currentEdge.p1_, precision)) { continue; }
-
-		HalfEdge cleanedEdge = HalfEdge(basePoint, currentEdge.p1_);
-		cleanedHalfEdgeList.emplace_back(cleanedEdge);
-		basePoint = currentEdge.p1_;
-		baseDir = currentEdge.getDir();
-	}
-
-	if (!basePoint.IsEqual(halfEdgeList.begin()->p1_, precision))
-	{
-		cleanedHalfEdgeList.emplace_back(HalfEdge(basePoint, halfEdgeList.begin()->p1_));
-	}
-	
-	return cleanedHalfEdgeList;
-}
 
 BoostPoint3D helperFunctions::Point3DOTB(const gp_Pnt& oP) {
 	return BoostPoint3D(oP.X(), oP.Y(), oP.Z());
@@ -365,6 +325,15 @@ bool helperFunctions::pointIsSame(const BoostPoint3D& lp, const BoostPoint3D& rp
 	return true;
 }
 
+gp_XYZ helperFunctions::computeCentroid(const std::vector<gp_Pnt>& pointList)
+{
+	if (pointList.empty()) { return {}; }
+	gp_XYZ centroid(0, 0, 0);
+	for (const gp_Pnt& p : pointList) { centroid += p.XYZ(); }
+	centroid /= static_cast<double>(pointList.size());
+	return centroid;
+}
+
 
 template<typename T>
 void helperFunctions::bBoxDiagonal(const std::vector<T>& theShapeList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, const double buffer, const double angle, const double secondAngle)
@@ -424,10 +393,8 @@ bool helperFunctions::bBoxDiagonal(const std::vector<gp_Pnt>& pointList, gp_Pnt*
 	return true;
 }
 
-void helperFunctions::bBoxOrientated(const std::vector<gp_Pnt>& pointList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, double* rotationAngle, const double buffer)
+void helperFunctions::bBoxOrientatedXY(const std::vector<gp_Pnt>& pointList, gp_Pnt* lllPoint, gp_Pnt* urrPoint, double* rotationAngle, const double buffer)
 {
-	SettingsCollection& settingsCollection = SettingsCollection::getInstance();
-
 	// approximate smalles bbox
 	double angle = 22.5 * (M_PI / 180);
 	int maxIt = 15;
@@ -435,9 +402,6 @@ void helperFunctions::bBoxOrientated(const std::vector<gp_Pnt>& pointList, gp_Pn
 
 	for (size_t i = 0; i < maxIt; i++)
 	{
-		std::tuple<gp_Pnt, gp_Pnt, double> left;
-		std::tuple<gp_Pnt, gp_Pnt, double> right;
-
 		gp_Pnt leftLllPoint;
 		gp_Pnt leftUrrPoint;
 		gp_Pnt rghtLllPoint;
@@ -467,6 +431,79 @@ void helperFunctions::bBoxOrientated(const std::vector<gp_Pnt>& pointList, gp_Pn
 	}
 	applyBuffer(lllPoint, urrPoint, buffer);
 	return;
+}
+
+TopoDS_Shape helperFunctions::bBoxOrientatedXYZ(const std::vector<gp_Pnt>& pointList, const double buffer)
+{
+	if (pointList.size() < 3) { return {}; }
+	gp_XYZ centroid = computeCentroid(pointList);
+
+	// compute the normal dir
+	Eigen::Matrix3d covariance = Eigen::Matrix3d::Zero();
+	for (const gp_Pnt& p : pointList)
+	{
+		Eigen::Vector3d q(
+			p.X() - centroid.X(),
+			p.Y() - centroid.Y(),
+			p.Z() - centroid.Z()
+		);
+
+		covariance += q * q.transpose();
+	}
+
+	covariance /= static_cast<double>(pointList.size());
+	Eigen::SelfAdjointEigenSolver<Eigen::Matrix3d> solver(covariance);
+	if (solver.info() != Eigen::Success) { return {}; }
+
+	Eigen::Vector3d eigenvalues = solver.eigenvalues();
+	Eigen::Matrix3d eigenvectors = solver.eigenvectors();
+
+	Eigen::Vector3d normal = eigenvectors.col(0);
+	Eigen::Vector3d axis1 = eigenvectors.col(2);
+	Eigen::Vector3d axis2 = eigenvectors.col(1);
+
+	gp_Vec normalVec(normal.x(), normal.y(), normal.z());
+	gp_Vec axis1Vec(axis1.x(), axis1.y(), axis1.z());
+	gp_Vec axis2Vec(axis2.x(), axis2.y(), axis2.z());
+
+	std::vector<gp_Pnt> flatPointList;
+	for (const gp_Pnt& p : pointList)
+	{
+		gp_XYZ q = p.XYZ() - centroid;
+
+		double x = q.Dot(axis1Vec.XYZ());
+		double y = q.Dot(axis2Vec.XYZ());
+		double z = q.Dot(normalVec.XYZ());
+
+		flatPointList.emplace_back(gp_Pnt(x, y, z));
+	}
+
+	gp_Pnt lll;
+	gp_Pnt urr;
+	double rotation = 0;
+	bBoxDiagonal(flatPointList, &lll, &urr);
+	bBoxOrientatedXY(flatPointList, &lll, &urr, &rotation);
+	TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lll, urr, SettingsCollection::getInstance().windowBuffer(), rotation);
+
+	gp_Trsf pcaTransform;
+	gp_Ax3 pcaCoordinateSystem(
+		gp_Pnt(centroid.X(), centroid.Y(), centroid.Z()),
+		gp_Dir(normal.x(), normal.y(), normal.z()),
+		gp_Dir(axis1.x(), axis1.y(), axis1.z())
+	);
+
+	pcaTransform.SetTransformation(
+		pcaCoordinateSystem,
+		gp_Ax3()
+	);
+
+	boxShape = BRepBuilderAPI_Transform(
+		boxShape,
+		pcaTransform,
+		true
+	).Shape();
+
+	return boxShape;
 }
 
 bg::model::box <BoostPoint3D> helperFunctions::createBBox(const TopoDS_Shape& shape, double buffer)
@@ -596,14 +633,31 @@ TopoDS_Shape helperFunctions::boxSimplefyShape(const TopoDS_Shape& shape)
 {
 	double angularTolerance = SettingsCollection::getInstance().angularTolerance();
 	double precision = SettingsCollection::getInstance().linearTolerance();
-	// get the vectors of the shape
-	std::vector<gp_Pnt> pointList = getPoints(shape);
+	
+	std::vector<gp_Pnt> pointList = getUniquePoints(shape);
 	gp_Pnt lllPoint;
 	gp_Pnt urrPoint;
 	helperFunctions::bBoxDiagonal(pointList, &lllPoint, &urrPoint, SettingsCollection::getInstance().windowBuffer());
-	if (lllPoint.IsEqual(urrPoint, SettingsCollection::getInstance().linearTolerance())) { return TopoDS_Shape(); }
-	TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lllPoint, urrPoint, 0.0);
-	helperFunctions::triangulateShape(boxShape);
+
+	// check if placed near the origin
+	double diaSize = lllPoint.Distance(urrPoint);
+	if (diaSize <= SettingsCollection::getInstance().linearTolerance()) { return TopoDS_Shape(); }
+
+	gp_Pnt centerpoint(
+		lllPoint.X() + abs(urrPoint.X() - lllPoint.X()),
+		lllPoint.Y() + abs(urrPoint.Y() - lllPoint.Y()),
+		lllPoint.Z() + abs(urrPoint.Z() - lllPoint.Z())
+	);
+
+	if (centerpoint.Distance(gp_Pnt(0,0,0)) < diaSize)
+	{
+		TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lllPoint, urrPoint, SettingsCollection::getInstance().windowBuffer());
+		helperFunctions::triangulateShape(boxShape);
+		return boxShape;
+	}
+
+	// if not, presumed improperly stored shape
+	TopoDS_Shape boxShape = helperFunctions::bBoxOrientatedXYZ(pointList, SettingsCollection::getInstance().windowBuffer());
 	return boxShape;
 }
 
@@ -3930,10 +3984,4 @@ void helperFunctions::updateCounter(
 	}
 	
 	return;
-}
-
-HalfEdge::HalfEdge(const TopoDS_Edge& theEdge)
-{
-	p1_ = helperFunctions::getFirstPointShape(theEdge);
-	p2_ = helperFunctions::getLastPointShape(theEdge);
 }

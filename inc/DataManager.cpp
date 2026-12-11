@@ -295,7 +295,7 @@ void DataManager::computeIfcModelRotation(gp_Pnt* lllPoint, gp_Pnt* urrPoint)
 
 	// compute the smallest orientated bbox
 	helperFunctions::bBoxDiagonal(pointList, lllPoint, urrPoint, 0); // compute initial values
-	helperFunctions::bBoxOrientated(pointList, lllPoint, urrPoint, &rotation, 0); // compute optimal values
+	helperFunctions::bBoxOrientatedXY(pointList, lllPoint, urrPoint, &rotation, 0); // compute optimal values
 	//TODO: let rotation start on the georef rotation
 	settingsCollection.setGridRotation(rotation);
 	return;

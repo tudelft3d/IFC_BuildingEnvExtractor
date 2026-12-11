@@ -354,7 +354,7 @@ gp_Vec DataManager::computeObjectTranslation(const std::string& objectType)
 			iteratorSettings,
 			datacollection_[i].getFilePtr(),
 			filterFuncs,
-			SettingsCollection::getInstance().threadcount()
+			1 // one thread: a multithreaded iterator yields the object that finishes converting first, so the translation would change per run
 		);
 		if (!it.initialize()) { continue; }
 
@@ -405,6 +405,7 @@ void DataManager::timedAddObjectListToIndex(const std::string& typeName, std::un
 		if (!it.initialize()) { continue; }
 
 		int currentItemNum = 0;
+		int firstItemIndx = geometryCache_.size();
 		fileNum++;
 		do {
 			IfcGeom::BRepElement* boundaryRepElem = it.get_native();
@@ -417,6 +418,7 @@ void DataManager::timedAddObjectListToIndex(const std::string& typeName, std::un
 			currentItemNum++;
 		} 
 		while (it.next());
+		geometryCache_.sortItems(firstItemIndx);
 		std::cout << "\t" << preFixString << "- Parsing file: " << fileNum << "; Object - " << currentItemNum << "\r";
 	}
 
@@ -800,41 +802,41 @@ void DataManager::AddBRepElementToIndex()
 {
 	int totalSize = geometryCache_.size();
 	int coreUse = SettingsCollection::getInstance().threadcount() - 1;
-	int subListSize = totalSize / coreUse;
 	
 	int counter = 0;
 	std::mutex countMutex;
-	std::vector<std::thread> threadList;
 
 	std::cout << "\n";
 
-	for (size_t i = 0; i < coreUse; i++)
+	// items can share a geometry instance: init the first item of every instance before the others,
+	// so that each instance is initialised once, by the same item in every run, and never by two threads at once
+	std::vector<int> ownerList;
+	std::vector<int> userList;
+	std::unordered_set<const GeometryInstance*> instanceSet;
+	for (int i = 0; i < totalSize; i++)
 	{
-		int start = subListSize * i;
-		int end = (i == coreUse - 1) ? totalSize : subListSize * (i + 1);
-
-		threadList.emplace_back([this, start, end, &countMutex, &counter]() { AddBRepElementToIndex(start, end, countMutex, counter); });
+		if (instanceSet.insert(geometryCache_.getItem(i).getInstancePtr()).second) { ownerList.emplace_back(i); }
+		else { userList.emplace_back(i); }
 	}
 
-	threadList.emplace_back([&] {helperFunctions::updateCounter("Indexing Objects", totalSize, counter, countMutex); });
-
-	for (auto& thread : threadList) {
-		if (thread.joinable()) {
-			thread.join();
+	std::thread counterThread([&] {helperFunctions::updateCounter("Indexing Objects", totalSize, counter, countMutex); });
+	for (const std::vector<int>* itemList : { &ownerList, &userList })
+	{
+		int subListSize = static_cast<int>(itemList->size()) / coreUse;
+		std::vector<std::thread> threadList;
+		for (int i = 0; i < coreUse; i++)
+		{
+			auto startIdx = itemList->begin() + subListSize * i;
+			auto endIdx = (i == coreUse - 1) ? itemList->end() : startIdx + subListSize;
+			threadList.emplace_back([this, sublist = std::vector<int>(startIdx, endIdx), &countMutex, &counter]() { initCacheItems(sublist, countMutex, counter); });
 		}
+		for (auto& thread : threadList) { thread.join(); }
 	}
-	return;
-}
+	counterThread.join();
 
-void DataManager::AddBRepElementToIndex(int startIndx, int endIndx, std::mutex& countMutex, int& counter)
-{
-	for (size_t i = startIndx; i < endIndx; i++)
+	// index in cache order, so that the rtree and the order of its query results are the same in every run
+	for (int i = 0; i < totalSize; i++)
 	{
-		countMutex.lock();
-		counter++;
-		countMutex.unlock();
-
-		geometryCache_.initItem(i);
 		const GeometryCacheItem& cacheItem = geometryCache_.getItem(i);
 
 		const IfcSchema::IfcProduct* currentProduct = cacheItem.getProduct();
@@ -865,6 +867,19 @@ void DataManager::AddBRepElementToIndex(int startIndx, int endIndx, std::mutex& 
 		}
 		productIndxLookup_[productType].insert({ currentProduct->GlobalId(), i });
 		indexMutex_.unlock();
+	}
+	return;
+}
+
+void DataManager::initCacheItems(const std::vector<int>& itemList, std::mutex& countMutex, int& counter)
+{
+	for (int i : itemList)
+	{
+		countMutex.lock();
+		counter++;
+		countMutex.unlock();
+
+		geometryCache_.initItem(i);
 	}
 	return;
 }

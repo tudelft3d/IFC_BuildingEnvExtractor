@@ -128,6 +128,8 @@ public:
 	const gp_Trsf& getTransformation() const { return transformation_; }
 
 	const bgi::rtree<std::pair<bg::model::box<BoostPoint3D>, MeshTriangle>, bgi::rstar<25>>* getMeshIndexPtr() const { return instancedGeometryPtr_->getTriangleIndex(); }
+
+	const GeometryInstance* getInstancePtr() const { return instancedGeometryPtr_; }
 }; 
 
 class GeometryCache {
@@ -151,6 +153,9 @@ public:
 	const std::vector<GeometryCacheItem>& getItems() const { return geometryCacheList_; }
 
 	void initItem(int indx) { geometryCacheList_[indx].init(); }
+
+	/// sort the items from beginIndx on by IFC instance id; the multithreaded geometry iterator returns them in completion order
+	void sortItems(int beginIndx);
 };
 
 #endif // DATAMANAGER_DATAMANAGER_H

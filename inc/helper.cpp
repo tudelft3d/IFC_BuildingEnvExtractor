@@ -1634,85 +1634,6 @@ void helperFunctions::positiveFlatFaces(std::vector<TopoDS_Face>& theFaceList)
 	return;
 }
 
-void diagnoseFuseResult(const TopoDS_Shape& shape)
-{
-	if (shape.IsNull())
-	{
-		std::cout << "Fuse result is NULL\n";
-		return;
-	}
-
-	std::cout << "\n========== FUSE RESULT ==========\n";
-
-	std::cout << "Top-level shape type: "
-		<< shape.ShapeType() << '\n';
-
-	std::cout << "Is valid: "
-		<< BRepCheck_Analyzer(shape).IsValid() << '\n';
-
-	const TopAbs_ShapeEnum types[] = {
-		TopAbs_SOLID,
-		TopAbs_SHELL,
-		TopAbs_FACE,
-		TopAbs_WIRE,
-		TopAbs_EDGE,
-		TopAbs_VERTEX
-	};
-
-	const char* names[] = {
-		"Solids",
-		"Shells",
-		"Faces",
-		"Wires",
-		"Edges",
-		"Vertices"
-	};
-
-	for (int i = 0; i < 6; ++i)
-	{
-		int count = 0;
-
-		for (TopExp_Explorer exp(shape, types[i]);
-			exp.More(); exp.Next())
-		{
-			++count;
-		}
-
-		std::cout << names[i] << ": " << count << '\n';
-	}
-
-	// Map each unique edge to the faces that use it.
-	TopTools_IndexedDataMapOfShapeListOfShape edgeFaces;
-
-	TopExp::MapShapesAndAncestors(
-		shape,
-		TopAbs_EDGE,
-		TopAbs_FACE,
-		edgeFaces
-	);
-
-	int sharedEdges = 0;
-	int nonManifoldEdges = 0;
-
-	for (int i = 1; i <= edgeFaces.Extent(); ++i)
-	{
-		int faceCount = edgeFaces.FindFromIndex(i).Extent();
-
-		if (faceCount > 1)
-			++sharedEdges;
-
-		if (faceCount > 2)
-			++nonManifoldEdges;
-	}
-
-	std::cout << "Unique edges: " << edgeFaces.Extent() << '\n';
-	std::cout << "Edges shared by multiple faces: "
-		<< sharedEdges << '\n';
-	std::cout << "Edges shared by more than two faces: "
-		<< nonManifoldEdges << '\n';
-
-	std::cout << "=================================\n";
-}
 
 std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Face>& theFaceList, bool forcePositiveZ)
 {
@@ -1749,7 +1670,6 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 			outList.emplace_back(cleanedMergingFaces[0]);
 			continue;
 		}
-
 
 		std::sort(
 			cleanedMergingFaces.begin(),
@@ -1856,36 +1776,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 				TopoDS_Face face = TopoDS::Face(expl.Current());
 				outList.emplace_back(face);
 			}
-		}
-
-		
-
-		//for (TopExp_Explorer exp(fuser.Shape(), TopAbs_FACE);
-		//	exp.More(); exp.Next())
-		//{
-		//	TopoDS_Face face = TopoDS::Face(exp.Current());
-
-		//	GProp_GProps props;
-		//	BRepGProp::SurfaceProperties(face, props);
-
-		//	int wireCount = 0;
-		//	for (TopExp_Explorer wireExp(face, TopAbs_WIRE);
-		//		wireExp.More(); wireExp.Next())
-		//	{
-		//		++wireCount;
-		//	}
-
-		//	std::cout
-		//		<< "Face " << faceIndex++
-		//		<< " | Area: " << props.Mass()
-		//		<< " | Wires: " << wireCount
-		//		<< " | Orientation: " << face.Orientation()
-		//		<< '\n';
-
-		//	DebugUtils::printFaces(face);
-		//}
-
-		
+		}		
 	}
 	return outList;	
 }

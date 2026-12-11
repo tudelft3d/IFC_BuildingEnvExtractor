@@ -649,13 +649,12 @@ TopoDS_Shape helperFunctions::boxSimplefyShape(const TopoDS_Shape& shape)
 		lllPoint.Z() + abs(urrPoint.Z() - lllPoint.Z())
 	);
 
-	if (centerpoint.Distance(gp_Pnt(0,0,0)) < diaSize)
+	if (centerpoint.Distance(gp_Pnt(0,0,0)) < diaSize * 1.2)
 	{
 		TopoDS_Shape boxShape = helperFunctions::createBBOXOCCT(lllPoint, urrPoint, SettingsCollection::getInstance().windowBuffer());
 		helperFunctions::triangulateShape(boxShape);
 		return boxShape;
 	}
-
 	// if not, presumed improperly stored shape
 	TopoDS_Shape boxShape = helperFunctions::bBoxOrientatedXYZ(pointList, SettingsCollection::getInstance().windowBuffer());
 	return boxShape;

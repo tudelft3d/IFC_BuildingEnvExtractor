@@ -301,18 +301,16 @@ void SettingsCollection::generateGeneralSettings()
 {
 	// set ifcGeomsettings
 	ifcopenshell::geometry::Settings iteratorSettings;
-	ifcopenshell::geometry::Settings simpleIteratorSettings;
-
-	iteratorSettings.get< ifcopenshell::geometry::settings::UseWorldCoords >().value = true;
-	simpleIteratorSettings.get< ifcopenshell::geometry::settings::UseWorldCoords >().value = true;
-
-	simpleIteratorSettings.get<ifcopenshell::geometry::Precision>().value = linearTolerance_;
+	
+	// set up tolerances
 	iteratorSettings.get<ifcopenshell::geometry::Precision>().value = linearTolerance_;
-
-	simpleIteratorSettings.get<ifcopenshell::geometry::DisableOpeningSubtractions>().value = true;
+	iteratorSettings.get<ifcopenshell::geometry::MesherLinearDeflection>().value = meshLinearDeflection_;
+	iteratorSettings.get<ifcopenshell::geometry::MesherAngularDeflection>().value = 0.5;
 
 	iteratorSettings.get< ifcopenshell::geometry::settings::UseWorldCoords >().value = false;
-	simpleIteratorSettings.get< ifcopenshell::geometry::settings::UseWorldCoords >().value = false;
+
+	ifcopenshell::geometry::Settings simpleIteratorSettings = iteratorSettings;
+	simpleIteratorSettings.get<ifcopenshell::geometry::DisableOpeningSubtractions>().value = true;
 
 	setIterator(iteratorSettings);
 	setSimpleIterator(simpleIteratorSettings);

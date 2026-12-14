@@ -64,12 +64,14 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::errorJsonInvalArray, ErrorObject("J0007", errorWarningStringEnum::getString(ErrorID::errorJsonInvalArray, false))},
 
 		{ErrorID::errorJsonInvalEntry, ErrorObject("J0008", errorWarningStringEnum::getString(ErrorID::errorJsonInvalEntry, false))},
+		{ErrorID::errorJsonMissingEntry, ErrorObject("J0009", errorWarningStringEnum::getString(ErrorID::errorJsonMissingEntry, false))},
 		{ErrorID::errorJsonInvalidLogic, ErrorObject("J0010", errorWarningStringEnum::getString(ErrorID::errorJsonInvalidLogic, false))},
 
 		{ErrorID::errorJsonInvalidLod, ErrorObject("J0011", errorWarningStringEnum::getString(ErrorID::errorJsonInvalidLod, false))},
-		{ErrorID::errorJsonNoDivObjects, ErrorObject("J0011", errorWarningStringEnum::getString(ErrorID::errorJsonNoDivObjects, false))},
+		{ErrorID::errorJsonMissingLoD, ErrorObject("J0012", errorWarningStringEnum::getString(ErrorID::errorJsonMissingLoD, false))},
+		{ErrorID::errorJsonNoDivObjects, ErrorObject("J0013", errorWarningStringEnum::getString(ErrorID::errorJsonNoDivObjects, false))},
 
-		{ErrorID::warningInvalidIfcClass, ErrorObject("J0012", errorWarningStringEnum::getString(ErrorID::warningInvalidIfcClass, false))},
+		{ErrorID::warningInvalidIfcClass, ErrorObject("J0014", errorWarningStringEnum::getString(ErrorID::warningInvalidIfcClass, false))},
 
 		{ErrorID::errorNoPoints, ErrorObject("P0001", errorWarningStringEnum::getString(ErrorID::errorNoPoints, false))},
 		{ErrorID::errorFootprintFailed, ErrorObject("P0002", errorWarningStringEnum::getString(ErrorID::errorFootprintFailed, false))},
@@ -79,6 +81,7 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::warningFailedObjectConversion, ErrorObject("P0006", errorWarningStringEnum::getString(ErrorID::warningFailedObjectConversion, false))},
 		{ErrorID::errorFailedInit, ErrorObject("P1000", errorWarningStringEnum::getString(ErrorID::errorFailedInit, false))},
 		{ErrorID::errorNoObjects, ErrorObject("P1001", errorWarningStringEnum::getString(ErrorID::errorNoObjects, false))},
+		{ErrorID::errorNoSpacesBAG, ErrorObject("P1003", errorWarningStringEnum::getString(ErrorID::errorNoSpacesBAG, false))},
 
 		{ErrorID::errorNoGroundFLoorFound, ErrorObject("P2001", errorWarningStringEnum::getString(ErrorID::errorNoGroundFLoorFound, false))},
 		{ErrorID::errorInconsistentGroundFLoorNumbers, ErrorObject("P2002", errorWarningStringEnum::getString(ErrorID::errorInconsistentGroundFLoorNumbers, false))},
@@ -109,16 +112,17 @@ ErrorCollection::ErrorCollection() {
 		{ErrorID::warningNoSolid, ErrorObject("I0018", errorWarningStringEnum::getString(ErrorID::warningNoSolid, false))},
 		{ErrorID::warningUnableToMesh, ErrorObject("I0019", errorWarningStringEnum::getString(ErrorID::warningUnableToMesh, false))},
 		{ErrorID::warningUnableToSimplefy, ErrorObject("I0020", errorWarningStringEnum::getString(ErrorID::warningUnableToSimplefy, false))},
-		{ErrorID::warningUnableToExtrude, ErrorObject("I0021", errorWarningStringEnum::getString(ErrorID::warningUnableToSimplefy, false))},
+		{ErrorID::warningUnableToExtrude, ErrorObject("I0021", errorWarningStringEnum::getString(ErrorID::warningUnableToExtrude, false))},
 		{ErrorID::warningNoRoofOutline, ErrorObject("I0022", errorWarningStringEnum::getString(ErrorID::warningNoRoofOutline, false))},
 		{ErrorID::warningNoFootprint, ErrorObject("I0023", errorWarningStringEnum::getString(ErrorID::warningNoFootprint, false))},
-		{ErrorID::warningIfcIncorrectGeoRefTranslation, ErrorObject("I0024", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectGeoRefTranslation, false))},	
-		{ErrorID::warningDenseMesh, ErrorObject("I0025", errorWarningStringEnum::getString(ErrorID::warningDenseMesh, false))},
-		{ErrorID::warningIfcMultipleSpatialStructures, ErrorObject("I00026", errorWarningStringEnum::getString(ErrorID::warningIfcMultipleSpatialStructures, false))},
-		{ErrorID::warningIfcMistypedSpatialStructures, ErrorObject("I00027", errorWarningStringEnum::getString(ErrorID::warningIfcMistypedSpatialStructures, false))},
-		{ErrorID::warningIfcIncorrectCRS, ErrorObject("I00028", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectCRS, false))},
+		{ErrorID::warningNonLinearEdges, ErrorObject("I0024", errorWarningStringEnum::getString(ErrorID::warningNonLinearEdges, false))},
+		{ErrorID::warningIfcIncorrectGeoRefTranslation, ErrorObject("I0025", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectGeoRefTranslation, false))},	
+		{ErrorID::warningDenseMesh, ErrorObject("I0026", errorWarningStringEnum::getString(ErrorID::warningDenseMesh, false))},
+		{ErrorID::warningIfcMultipleSpatialStructures, ErrorObject("I00027", errorWarningStringEnum::getString(ErrorID::warningIfcMultipleSpatialStructures, false))},
+		{ErrorID::warningIfcMistypedSpatialStructures, ErrorObject("I00028", errorWarningStringEnum::getString(ErrorID::warningIfcMistypedSpatialStructures, false))},
+		{ErrorID::warningIfcIncorrectCRS, ErrorObject("I00029", errorWarningStringEnum::getString(ErrorID::warningIfcIncorrectCRS, false))},
 
-		{ErrorID::warningUnableToSimplefy, ErrorObject("I0100", errorWarningStringEnum::getString(ErrorID::warningInputIncFootprintElev, false))},
+		{ErrorID::warningInputIncFootprintElev, ErrorObject("I0100", errorWarningStringEnum::getString(ErrorID::warningInputIncFootprintElev, false))},
 
 		{ErrorID::warningSimplefication, ErrorObject("N0001", errorWarningStringEnum::getString(ErrorID::warningSimplefication, false))},
 

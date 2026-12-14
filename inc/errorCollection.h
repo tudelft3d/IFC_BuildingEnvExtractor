@@ -21,13 +21,12 @@ enum class ErrorID {
 	errorJsonInvalPath,
 	errorJsonNoRealPath,
 	errorJsonInvalArray,
-	errorJsonInvalEntry,
 
+	errorJsonInvalEntry,
 	errorJsonMissingEntry,
 	errorJsonInvalidLogic,
 
 	errorJsonInvalidLod,
-
 	errorJsonMissingLoD,
 	errorJsonNoDivObjects,
 

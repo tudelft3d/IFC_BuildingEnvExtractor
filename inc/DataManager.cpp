@@ -278,16 +278,34 @@ void DataManager::computeIfcModelRotation(gp_Pnt* lllPoint, gp_Pnt* urrPoint)
 		return;
 	}
 
-	auto startTime = std::chrono::high_resolution_clock::now();
-
-
 	// get the slab pointlist to base the inital bbox on
 	std::vector<gp_Pnt> pointList = getObjectListPoints("IfcSlab", true);
-	if (!pointList.size())
+	if (pointList.empty())
 	{
-		pointList = getObjectListPoints("IfcRoof", true);
+		if (SettingsCollection::getInstance().useDefaultDiv())
+		{
+			for (const std::string& currentType : SettingsCollection::getInstance().getDefaultDivList())
+			{
+				if (currentType == "IfcSlab") { continue; }
+				pointList = getObjectListPoints(currentType);
+				if (!pointList.empty()) { break; }
+			}
+		}
+		if (pointList.empty() && SettingsCollection::getInstance().useProxy())
+		{
+			pointList = getObjectListPoints("IfcBuildingElementProxy");
+		}
+
+		if (pointList.empty())
+		{
+			for (const std::string& currentType : SettingsCollection::getInstance().getCustomDivList())
+			{
+				pointList = getObjectListPoints(currentType);
+				if (!pointList.empty()) { break; }
+			}
+		}
 	}
-	if (!pointList.size())
+	if (pointList.empty())
 	{
 		ErrorCollection::getInstance().addError(ErrorID::errorNoPoints);
 		throw std::string(errorWarningStringEnum::getString(ErrorID::errorNoPoints));

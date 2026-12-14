@@ -2031,6 +2031,8 @@ std::vector<TopoDS_Face> CJGeoCreator::createRoofOutline(const std::vector<Surfa
 
 void CJGeoCreator::reduceSurfaces(const std::vector<TopoDS_Shape>& inputShapes, bgi::rtree<Value, bgi::rstar<treeDepth_>>* shapeIdx, std::vector<SurfaceGridPair>& shapeList)
 {
+	if (inputShapes.empty()) { return;}
+
 	auto startTime = std::chrono::steady_clock::now();
 
 	// split the range over cores

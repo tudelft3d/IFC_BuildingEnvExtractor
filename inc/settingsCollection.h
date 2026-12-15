@@ -126,6 +126,7 @@ private:
     double areaTolerance_ = 1e-4;
     double windowBuffer_ = 0.001;
     double meshLinearDeflection_ = 0.01;
+    double meshAngularDeflection_ = 0.5;
 
     // unexposed settings
     bool addCustomWallAttributes_ = false;
@@ -463,6 +464,8 @@ public:
     double meshLinearDeflection() const { return meshLinearDeflection_; }
     void setMeshLinearDeflection(double value) { meshLinearDeflection_ = value; }
     void setMeshLinearDeflection(const nlohmann::json& json);
+
+    double meshAngularDeflection() const { return meshAngularDeflection_; }
 
     double maxProxyPercentage() const { return maxProxyPercentage_; }
     void setMaxProxyPercentage(double value) { maxProxyPercentage_ = value; }

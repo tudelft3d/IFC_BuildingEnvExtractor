@@ -6291,7 +6291,6 @@ void CJGeoCreator::brepIFcElemToGeoObject(DataManager* h, CJT::Kernel* cjtKernel
 			if (!occtShape) { throw std::runtime_error("Expected OpenCascadeShape"); }
 			TopoDS_Shape shape = occtShape->shape();
 			auto product = boundaryRepElem->product()->as<IfcSchema::IfcProduct>();
-
 			
 			while (true)
 			{

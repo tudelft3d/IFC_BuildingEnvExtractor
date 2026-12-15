@@ -56,7 +56,7 @@ std::string DebugUtils::faceToString(const TopoDS_Face& currentFace)
 {
 	std::string currentString = "";
 
-	if (!helperFunctions::isFlat(currentFace))
+	if (!helperFunctions::isFlat(currentFace) || !helperFunctions::isStraight(currentFace))
 	{
 		TopLoc_Location loc;
 		helperFunctions::triangulateShape(currentFace);

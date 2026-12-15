@@ -3389,88 +3389,24 @@ double helperFunctions::computeArea(const TopoDS_Wire& wire)
 
 void helperFunctions::triangulateShape(const TopoDS_Shape& shape, bool force)
 {
-	//TODO: test this
-	SettingsCollection& settingsCollection = SettingsCollection::getInstance();
-	std::mutex* triangleMutex = settingsCollection.getTriangleMutex();
+	SettingsCollection& settings = SettingsCollection::getInstance();
+	std::mutex* triangleMutex = settings.getTriangleMutex();
 
-	double setDeflection = settingsCollection.meshLinearDeflection();
-	for (TopExp_Explorer faceExpl(shape, TopAbs_FACE); faceExpl.More(); faceExpl.Next())
+	std::lock_guard<std::mutex> lock(*triangleMutex);
+
+	BRepMesh_IncrementalMesh mesher(
+		shape,
+		settings.meshLinearDeflection(),
+		Standard_False,
+		settings.meshAngularDeflection(),
+		Standard_True
+	);
+
+	mesher.Perform();
+
+	if (!mesher.IsDone())
 	{
-		TopoDS_Face currentFace = TopoDS::Face(faceExpl.Current());
-
-		if (currentFace.IsNull() || BRep_Tool::Surface(currentFace).IsNull()) {
-			continue;
-		}
-
-		TopLoc_Location loc;
-		triangleMutex->lock();
-		Handle(Poly_Triangulation) triangulation = BRep_Tool::Triangulation(currentFace, loc);
-
-		if (!triangulation.IsNull()) {
-			if (!force)
-			{
-				triangleMutex->unlock();
-				continue;  // No triangulation present, skip to the next face
-			}
-			BRepTools::Clean(currentFace);
-			triangleMutex->unlock();
-		}
-		triangleMutex->unlock();
-
-		std::vector<gp_Pnt> uniquePointList = helperFunctions::getUniquePoints(currentFace);
-
-		if (uniquePointList.size() < 3) { continue; }
-		if (uniquePointList.size() == 3)
-		{
-			gp_Trsf inverseLoc = loc.Transformation().Inverted();
-			Handle(Poly_Triangulation) triangulation = new Poly_Triangulation(3, 1, Standard_True);
-
-			// add 3D points
-			for (int i = 0; i < 3; ++i) 
-			{ 
-				triangulation->SetNode( i + 1, uniquePointList[i].Transformed(inverseLoc)); 
-			}
-
-			triangulation->SetTriangle( 1, Poly_Triangle(1, 2, 3));
-
-			// add uv data
-			Handle(Geom_Surface) surf = BRep_Tool::Surface(currentFace);
-
-			for (int i = 1; i <= 3; ++i)
-			{
-				GeomAPI_ProjectPointOnSurf proj( triangulation->Node(i), surf);
-				if (!proj.IsDone()) { break; }
-
-				Standard_Real u, v;
-				try
-				{
-					proj.LowerDistanceParameters(u, v);
-				}
-				catch (const Standard_Failure& e)
-				{
-					break;
-				}
-				triangulation->SetUVNode(i, gp_Pnt2d(u, v));
-			}
-
-			// add shape
-			BRep_Builder builder;
-			triangleMutex->lock();
-			builder.UpdateFace(currentFace, triangulation);
-			triangleMutex->unlock();
-			continue;
-		}
-		
-		double area = computeArea(currentFace);
-		double triangleCount = area / (0.5 * std::pow(setDeflection, 2) * std::sqrt(3.0));
-		if (std::isinf(triangleCount)) { continue; }
-
-		triangleMutex->lock();
-		BRepTools::Clean(currentFace);
-		BRepMesh_IncrementalMesh(currentFace, setDeflection, Standard_False);
-		TopLoc_Location locLocal;
-		Handle(Poly_Triangulation) tri = BRep_Tool::Triangulation(currentFace, loc);
-		triangleMutex->unlock();
+		std::cerr << "Shape triangulation failed\n";
 	}
 	return;
 }

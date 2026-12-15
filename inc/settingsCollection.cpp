@@ -305,7 +305,7 @@ void SettingsCollection::generateGeneralSettings()
 	// set up tolerances
 	iteratorSettings.get<ifcopenshell::geometry::Precision>().value = linearTolerance_;
 	iteratorSettings.get<ifcopenshell::geometry::MesherLinearDeflection>().value = meshLinearDeflection_;
-	iteratorSettings.get<ifcopenshell::geometry::MesherAngularDeflection>().value = 0.5;
+	iteratorSettings.get<ifcopenshell::geometry::MesherAngularDeflection>().value = meshAngularDeflection_;
 
 	iteratorSettings.get< ifcopenshell::geometry::settings::UseWorldCoords >().value = false;
 

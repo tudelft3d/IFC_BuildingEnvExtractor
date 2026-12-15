@@ -2736,11 +2736,20 @@ std::vector<TopoDS_Face> helperFunctions::cullSmallVoids(const std::vector<TopoD
 		{
 			TopoDS_Wire currentWire = TopoDS::Wire(expl.Current());
 			if (currentWire.IsEqual(outerWire)) { continue; }
-			if (computeArea(currentWire) < tSize)
+			try
+			{
+				if (computeArea(currentWire) < tSize)
+				{
+					wireRemoved = true;
+					continue;
+				}
+			}
+			catch (...)
 			{
 				wireRemoved = true;
 				continue;
 			}
+
 			wireList.emplace_back(currentWire);
 		}
 

@@ -460,7 +460,7 @@ TopoDS_Shape helperFunctions::bBoxOrientatedXYZ(const std::vector<gp_Pnt>& point
 
 	Eigen::Vector3d normal = eigenvectors.col(0);
 	Eigen::Vector3d axis1 = eigenvectors.col(2);
-	Eigen::Vector3d axis2 = eigenvectors.col(1);
+	Eigen::Vector3d axis2 = normal.cross(axis1).normalized();
 
 	gp_Vec normalVec(normal.x(), normal.y(), normal.z());
 	gp_Vec axis1Vec(axis1.x(), axis1.y(), axis1.z());
@@ -490,6 +490,12 @@ TopoDS_Shape helperFunctions::bBoxOrientatedXYZ(const std::vector<gp_Pnt>& point
 		gp_Pnt(centroid.X(), centroid.Y(), centroid.Z()),
 		gp_Dir(normal.x(), normal.y(), normal.z()),
 		gp_Dir(axis1.x(), axis1.y(), axis1.z())
+	);
+
+	// Rotate around the local Z axis (the PCA normal)
+	gp_Ax1 localZAxis(
+		pcaCoordinateSystem.Location(),
+		pcaCoordinateSystem.Direction()
 	);
 
 	pcaTransform.SetTransformation(
@@ -655,8 +661,11 @@ TopoDS_Shape helperFunctions::boxSimplefyShape(const TopoDS_Shape& shape)
 		helperFunctions::triangulateShape(boxShape);
 		return boxShape;
 	}
+
 	// if not, presumed improperly stored shape
 	TopoDS_Shape boxShape = helperFunctions::bBoxOrientatedXYZ(pointList, SettingsCollection::getInstance().windowBuffer());
+	helperFunctions::triangulateShape(boxShape);
+
 	return boxShape;
 }
 

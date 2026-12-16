@@ -2120,11 +2120,12 @@ TopoDS_Shape helperFunctions::TesselateShape(const TopoDS_Shape& theShape)
 			for (const TopoDS_Face& cleanFace : collapsedTriangles)
 			{
 				brepSewer.Add(cleanFace);
-			}			
+			}
 		}
 
 		if (!haNewFace)
 		{
+
 			compBuilder.Add(collection, currentSolid);
 			continue;
 		}
@@ -2138,17 +2139,15 @@ TopoDS_Shape helperFunctions::TesselateShape(const TopoDS_Shape& theShape)
 		brepBuilder.MakeSolid(solidbox);
 		TopoDS_Shape sewedShape = brepSewer.SewedShape();
 
-		if (sewedShape.IsNull())
+		if (sewedShape.IsNull() || !sewedShape.Closed())
 		{
+			compBuilder.Add(collection, helperFunctions::getTriangulateShape(currentSolid));
 			continue;
 		}
 
-		if (sewedShape.Closed())
-		{
-			brepBuilder.Add(solidbox, sewedShape);
-			compBuilder.Add(collection, solidbox);
-			continue;
-		}
+		brepBuilder.Add(solidbox, sewedShape);
+		compBuilder.Add(collection, solidbox);
+		continue;
 	}
 	if (collection.NbChildren())
 	{
@@ -2228,6 +2227,33 @@ std::vector<TopoDS_Face> helperFunctions::TessellateFace(const std::vector<TopoD
 	return outputList;
 }
 
+TopoDS_Shape helperFunctions::getTriangulateShape(const TopoDS_Shape& theShape)
+{
+	BRepBuilderAPI_Sewing brepSewer;
+	for (TopExp_Explorer explorer(theShape, TopAbs_FACE); explorer.More(); explorer.Next())
+	{
+		const TopoDS_Face& currentFace = TopoDS::Face(explorer.Current());
+		std::vector<TopoDS_Face> triangles = TriangulateFace(currentFace);
+		
+		for (const TopoDS_Face& currentTriangle : triangles)
+		{
+			brepSewer.Add(currentTriangle);
+		}
+	}
+
+	brepSewer.Perform();
+
+	BRep_Builder brepBuilder;
+	TopoDS_Shell shell;
+	brepBuilder.MakeShell(shell);
+	TopoDS_Solid solidShape;
+	brepBuilder.MakeSolid(solidShape);
+	TopoDS_Shape sewedShape = brepSewer.SewedShape();
+	brepBuilder.Add(solidShape, sewedShape);
+
+	return solidShape;
+}
+
 std::vector<TopoDS_Face> helperFunctions::TriangulateFace(const std::vector<TopoDS_Face>& theFaceList)
 {
 	std::vector<TopoDS_Face> triangulatedFaces;
@@ -2241,44 +2267,40 @@ std::vector<TopoDS_Face> helperFunctions::TriangulateFace(const std::vector<Topo
 
 std::vector<TopoDS_Face> helperFunctions::TriangulateFace(const TopoDS_Face& theFace)
 {
-	TopLoc_Location loc;
 	helperFunctions::triangulateShape(theFace);
-	auto mesh = BRep_Tool::Triangulation(theFace, loc);
+
+	TopLoc_Location loc;
+	Handle(Poly_Triangulation) mesh = BRep_Tool::Triangulation(theFace, loc);
 	if (mesh.IsNull()) { return {}; }
 
-	double angularTol = SettingsCollection::getInstance().angularTolerance();
+	bool reversed = theFace.Orientation() == TopAbs_REVERSED;
 	double precision = SettingsCollection::getInstance().linearTolerance();
-	gp_Vec currentNormal = helperFunctions::computeFaceNormal(theFace);
 
-	std::vector<TopoDS_Face> triangleFaceList;
-	for (int i = 1; i <= mesh->NbTriangles(); i++)
+	std::vector<TopoDS_Face> result;
+	result.reserve(mesh->NbTriangles());
+	for (int i = 1; i <= mesh->NbTriangles(); ++i)
 	{
-		const Poly_Triangle& theTriangle = mesh->Triangles().Value(i);
-
-		int i1, i2, i3;
-		theTriangle.Get(i1, i2, i3);
+		Standard_Integer i1, i2, i3;
+		mesh->Triangle(i).Get(i1, i2, i3);
 
 		gp_Pnt p1 = mesh->Node(i1).Transformed(loc);
 		gp_Pnt p2 = mesh->Node(i2).Transformed(loc);
 		gp_Pnt p3 = mesh->Node(i3).Transformed(loc);
-		gp_Vec otherNormal = helperFunctions::newellsNormal({ p1,p2,p3 });
 
-		if (otherNormal.Magnitude() < precision) { continue; }
+		gp_Vec normal(p1, p2);
+		gp_Vec second(p1, p3);
 
-		TopoDS_Face triangleFace;
-		if (currentNormal.IsOpposite(otherNormal, angularTol))
-		{
-			triangleFace = createPlanarFace(p3, p2, p1);
-		}
-		else
-		{
-			triangleFace = createPlanarFace(p1, p2, p3);
-		}
+		normal = normal.Crossed(second);
 
-		if (triangleFace.IsNull()) { continue; }
-		triangleFaceList.emplace_back(triangleFace);
+		// Degenerate triangle
+		if (normal.SquareMagnitude() < std::pow(precision, 4)) { continue; }
+		if (reversed) { std::swap(p2, p3); }
+
+		TopoDS_Face triangleFace = createPlanarFace(p1, p2, p3);
+		if (!triangleFace.IsNull()) { result.emplace_back(triangleFace); }
 	}
-	return triangleFaceList;
+
+	return result;
 }
 
 
@@ -3672,6 +3694,11 @@ int helperFunctions::wireCount(const TopoDS_Face& theFace)
 
 std::vector<TopoDS_Face> helperFunctions::removeDubFaces(const std::vector<TopoDS_Face>& inputFaceList, bool fullProcessing)
 {
+	if (inputFaceList.size() == 1)
+	{
+		return inputFaceList;
+	}
+
 	std::vector<TopoDS_Face> cleanedFaceList;
 	std::vector<double> areaList;
 

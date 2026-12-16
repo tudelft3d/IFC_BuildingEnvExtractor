@@ -1,4 +1,4 @@
-#define USE_IFC4x3add2
+#define USE_IFC4
 #define iterationVersion "0.5.0"
 
 #ifdef USE_IFC2x3
@@ -299,6 +299,8 @@ public:
 	static std::vector<TopoDS_Face> TessellateFace(const TopoDS_Face& theFace, bool knownIsFlat = false);
 	/// creates a clean copy of the input face list with no non-straight curves
 	static std::vector<TopoDS_Face> TessellateFace(const std::vector<TopoDS_Face>& theFaceList, bool knownIsFlat = false);
+	/// creates a clean mesh approximation of the input shape
+	static TopoDS_Shape getTriangulateShape(const TopoDS_Shape& theShape);
 	/// creates a clean mesh approximation of the input face
 	static std::vector<TopoDS_Face> TriangulateFace(const TopoDS_Face& theFace);
 	/// creates a clean mesh approximation of the input facelist

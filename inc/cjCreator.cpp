@@ -6381,10 +6381,6 @@ void CJGeoCreator::brepIFcElemToGeoObject2(DataManager* h,
 		listMutex.unlock();
 
 		TopoDS_Shape cleanShape = helperFunctions::TesselateShape(currentShape);
-		if (cleanShape.IsNull()) {
-			cleanShape = currentShape;
-		}
-
 		cleanShape.Move(localTrans);
 
 		nlohmann::json attributeMap;

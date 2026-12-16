@@ -5408,11 +5408,12 @@ void CJGeoCreator::getOuterRayObjects(
 		const GeometryCacheItem& lookup = h->getLookup(lookupIndx);
 		const std::string& lookupType = lookup.getProduct()->declaration().name();
 		const TopoDS_Shape& currentShape = lookup.getGeo(true);
+		const TopoDS_Shape cleanedShape = helperFunctions::TesselateShape(currentShape);
 
 		bool objectIsExternal = false;
 		bool breakProcess = false;
 		bool objectHasBeenStored = false;
-		for (TopExp_Explorer explorer(currentShape, TopAbs_FACE); explorer.More(); explorer.Next())
+		for (TopExp_Explorer explorer(cleanedShape, TopAbs_FACE); explorer.More(); explorer.Next())
 		{
 			bool faceIsExterior = false;
 			const TopoDS_Face& currentFace = TopoDS::Face(explorer.Current());
@@ -5464,18 +5465,12 @@ void CJGeoCreator::getOuterRayObjects(
 				}
 				else
 				{
-					TopoDS_Shape cleanedCurrentShape = helperFunctions::TesselateShape(currentShape);
 					std::unique_lock<std::mutex> listLock(listmutex);
 
-					if (cleanedCurrentShape.IsNull())
+					if (!currentShape.IsNull())
 					{
 						outerObjectPairList.emplace_back(std::make_pair(currentShape, lookup.getProduct()));
 					}
-					else
-					{
-						outerObjectPairList.emplace_back(std::make_pair(cleanedCurrentShape, lookup.getProduct()));
-					}
-
 
 					listLock.unlock();
 					break;

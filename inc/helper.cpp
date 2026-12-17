@@ -1710,7 +1710,6 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 		groupedFaces = groupFacesPlane(theFaceList);
 	}
 	
-
 	bool process = false;
 	for (size_t i = 0; i < groupedFaces.size(); i++)
 	{
@@ -1722,6 +1721,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 	}
 	if (!process) { return theFaceList; }
 
+	double precision = SettingsCollection::getInstance().linearTolerance();
 	std::vector<TopoDS_Face> outList;
 	for (std::vector<TopoDS_Face>& faceGroup : groupedFaces)
 	{
@@ -1758,7 +1758,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 		);
 
 		std::vector<TopTools_ListOfShape> nestedList;
-		int maxSize = 200;
+		int maxSize = 100;
 
 		TopTools_ListOfShape shapeList;
 		for (TopoDS_Face& currentFace : cleanedMergingFaces)
@@ -1805,7 +1805,7 @@ std::vector<TopoDS_Face> helperFunctions::mergeFaces(const std::vector<TopoDS_Fa
 			BRepAlgoAPI_Fuse fuser;
 			fuser.SetArguments(arguments);
 			fuser.SetTools(tools);
-			fuser.SetFuzzyValue(1e-4); //TODO: check this
+			fuser.SetFuzzyValue(precision);
 			fuser.Build();
 
 			if (!fuser.IsDone() ||
